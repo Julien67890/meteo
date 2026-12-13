@@ -34,11 +34,10 @@ section{position:absolute;inset:0;display:flex;flex-direction:column}section[hid
 .pin svg{width:26px;height:26px;flex:none;filter:drop-shadow(0 1px 3px #000a)}.pin em{font:600 10px system-ui;font-style:normal}
 .r{color:#8fdcff;font-size:10.5px}.w{color:#e6eefc;font-size:10px;font-weight:600}
 .val{padding:3px 7px;border-radius:9px;font:700 13px system-ui;color:#06203d;text-shadow:none;box-shadow:0 1px 4px #000a}
-.me{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font:700 13px system-ui;white-space:nowrap}
-.me .box{background:#fff;color:#0b1d3a;border-radius:14px;padding:5px 10px;text-align:center;box-shadow:0 4px 14px #000a;line-height:1.25}
-.me .box div{display:flex;align-items:center;justify-content:center;gap:4px}.me .box svg{width:30px;height:30px;background:#1f4f8f;border-radius:50%;padding:2px}
-.me .box small{display:block;font-weight:600;font-size:11px;color:#3b4c6b}
-.me .dot{width:16px;height:16px;border-radius:50%;background:#1e90ff;border:3px solid #fff;box-shadow:0 0 0 6px #1e90ff55;margin-top:5px;flex:none}
+.pin .dot{width:14px;height:14px;flex:none;border-radius:50%;background:#1e90ff;border:3px solid #fff;box-shadow:0 0 0 4px #1e90ff55;margin-top:2px}
+.info{display:flex;justify-content:space-between;gap:4px;margin:0 10px 8px;padding:6px 8px;background:var(--glass);border:1px solid var(--line);border-radius:12px;text-align:center;white-space:nowrap}
+.info b{display:flex;align-items:center;justify-content:center;gap:3px;font-size:13px;height:22px}.info svg{width:22px;height:22px}.info small{display:block;font-size:10px;color:var(--mu)}
+.info div:first-child b span{font-size:11px}
 .map .leaflet-tile-pane{filter:brightness(.65) saturate(.8)}#rmap .leaflet-tile-pane{filter:none}
 .leaflet-control-attribution{font-size:9px!important}
 nav{display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0a1830;border-top:1px solid var(--line)}
@@ -51,10 +50,10 @@ nav button{flex:1;padding:9px;border-color:transparent;background:none;color:var
 <div id="sugg" hidden></div><div id="msg"></div>
 </header>
 <main>
-<section id="tab-fr"><div class="layers" id="fr-layers"></div><div class="map" id="france"></div>
+<section id="tab-fr"><div class="info" id="fr-info"></div><div class="layers" id="fr-layers"></div><div class="map" id="france"></div>
 <div class="panel"><div class="when" id="fr-when">Chargement…</div><div class="err" id="fr-err"></div>
 <div class="bar"><button id="fr-play" aria-label="Lecture">▶</button><input type="range" id="fr-t" min="0" max="0" value="0" aria-label="Avancer dans le temps"></div></div></section>
-<section id="tab-h" hidden><div class="layers" id="h-layers"></div><div class="map" id="hmap"></div>
+<section id="tab-h" hidden><div class="info" id="h-info"></div><div class="layers" id="h-layers"></div><div class="map" id="hmap"></div>
 <div class="panel"><div class="when" id="h-when">Chargement…</div><div class="err" id="h-err"></div>
 <div class="bar"><button id="h-play" aria-label="Lecture">▶</button><input type="range" id="h-t" min="0" max="0" value="0" aria-label="Avancer dans le temps"></div></div></section>
 <section id="tab-p" hidden><div class="map" id="rmap"></div>
@@ -62,7 +61,7 @@ nav button{flex:1;padding:9px;border-color:transparent;background:none;color:var
 <div class="bar"><button id="play" aria-label="Lecture">▶</button><input type="range" id="t" min="0" max="0" value="0" aria-label="Avancer dans le temps"></div></div></section>
 </main>
 <nav><button id="b-fr" class="on">🗺️ 15 jours</button><button id="b-h">🕒 Heures</button><button id="b-p">🌧️ Pluie</button></nav>
-<script src="villes.js?v=7"></script>
+<script src="villes.js?v=8"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -79,7 +78,7 @@ const DROPS=c=>`<path stroke="${c}" stroke-width="4" stroke-linecap="round" d="M
 function kind(c){if(c==null)return["cloud","Indisponible"];if(c>=95)return["storm","Orages"];if(c>=85)return["snow","Averses de neige"];if(c>=80)return["shower","Averses"];if(c>=71&&c<=77)return["snow","Neige"];if(c>=61)return["rain","Pluie"];if(c>=51)return["rain","Bruine"];if(c>=45)return["fog","Brouillard"];if(c===3)return["cloud","Couvert"];if(c>=1)return["part","Éclaircies"];return["sun","Ensoleillé"]}
 function icon(c){const k=kind(c)[0];const body={sun:SUN(32,32,13),part:SUN(40,22,10)+CLOUD(6),cloud:CLOUD(-6,"#8fa6cc")+CLOUD(4),rain:CLOUD(-5)+DROPS("#5cc8ff"),shower:SUN(42,19,9)+CLOUD(-3)+DROPS("#5cc8ff"),snow:CLOUD(-5)+`<g fill="#fff"><circle cx="21" cy="52" r="3"/><circle cx="33" cy="57" r="3"/><circle cx="45" cy="52" r="3"/></g>`,storm:CLOUD(-5,"#8fa6cc")+`<path fill="#ffc83d" d="M34 36l-11 16h8l-4 11 15-18h-9l5-9z"/>`,fog:CLOUD(-8)+`<path stroke="#a9bbdb" stroke-width="4" stroke-linecap="round" d="M14 46h36M20 55h28"/>`}[k];return `<svg viewBox="0 0 64 64" role="img" aria-label="${kind(c)[1]}">${body}</svg>`}
 /* lieu */
-const VERSION="7";
+const VERSION="8";
 let place=null, seq=0;
 const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 /* 5 modèles : toutes les valeurs affichées sont leur moyenne */
@@ -133,9 +132,12 @@ function cell(layer,x,hourly){
   if(layer==="rain")return pill(fmt(x.rain,x.rain<10?1:0),scale(x.rain??0,[.1,2,6,15],["#e2e8f0","#bae6fd","#60a5fa","#818cf8","#e879f9"]));
   return pill(fmt(x[layer]),scale(x[layer]??0,[20,40,60,90],["#bbf7d0","#fde047","#fdba74","#f87171","#e879f9"]));
 }
-function bubble(name,x){
-  const body=!x||x.t==null?"<div>…</div>":`<div>${icon(x.code)}<span>${fmt(x.t)}°${x.tmin==null?"":" / "+fmt(x.tmin)+"°"}</span></div><small>Pluie ${fmt(x.rain,1)} mm · Vent ${fmt(x.wind)} km/h</small><small>Rafales ${fmt(x.gust)} km/h</small>`;
-  return `<div class="box">${esc(name)}${body}</div><span class="dot"></span>`;
+/* barre du lieu choisi : valeurs à la position du curseur */
+function strip(x,hourly){
+  const ok=x&&x.t!=null,item=(i,v,l)=>`<div><b>${i}<span>${ok?v:"…"}</span></b><small>${l}</small></div>`;
+  return item(icon(ok?x.code:null),ok?kind(x.code)[1]:"","Temps")
+    +item("🌡️",ok&&fmt(x.t)+"°"+(x.tmin==null?"":"/"+fmt(x.tmin)+"°"),hourly?"Température":"Max / min")
+    +item("💧",ok&&fmt(x.rain,1),"Pluie mm")+item("💨",ok&&fmt(x.wind),"Vent km/h")+item("🌬️",ok&&fmt(x.gust),"Rafales");
 }
 const TTL=36e5, busy=new Set();
 const cacheKey=(type,c)=>`m4:${type}:${c[1]},${c[2]}`;
@@ -177,7 +179,7 @@ function franceMap(tab,mid,p,type,makeSteps){
   function visible(){
     const size=M.map.getSize(),names=M.map.getZoom()>=7.5,full=M.layer==="temps";
     const w=full?(names?64:48):(names?58:32),h=full?(hourly?66:54)+(names?12:0):(names?34:21),taken=[],kept=[];
-    if(me()){const q=M.map.latLngToContainerPoint([place.lat,place.lon]);taken.push({x:q.x,y:q.y-42,w:170,h:108})}
+    if(me()){const q=M.map.latLngToContainerPoint([place.lat,place.lon]);taken.push({x:q.x,y:q.y-h/2,w:w+10,h:h+24})}
     for(const c of VILLES){
       if(me()&&Math.abs(c[1]-place.lat)<.03&&Math.abs(c[2]-place.lon)<.04)continue;
       const q=M.map.latLngToContainerPoint([c[1],c[2]]);
@@ -191,7 +193,8 @@ function franceMap(tab,mid,p,type,makeSteps){
     if(!M.map||!M.box)return;M.pins.clearLayers();const names=M.map.getZoom()>=7.5,{w,h}=M.box;
     M.shown.forEach(c=>L.marker([c[1],c[2]],{title:c[0],icon:L.divIcon({className:"pin",iconSize:[w,h],html:cell(M.layer,value(type,c,step),hourly)+(names?`<em>${esc(c[0])}</em>`:"")})})
       .on("click",()=>setPlace({name:c[0],lat:c[1],lon:c[2]})).addTo(M.pins));
-    if(me())L.marker([place.lat,place.lon],{zIndexOffset:1000,icon:L.divIcon({className:"me",iconSize:[190,120],iconAnchor:[95,112],html:bubble(place.name,value(type,me(),step))})}).addTo(M.pins);
+    const here=me()?value(type,me(),step):null;$(p+"-info").innerHTML=strip(here,hourly);
+    if(me()){const H=h+(names?0:12)+16;L.marker([place.lat,place.lon],{title:place.name,zIndexOffset:1000,icon:L.divIcon({className:"pin",iconSize:[w,H],iconAnchor:[w/2,H-7],html:cell(M.layer,here,hourly)+`<em>${esc(place.name)}</em><i class="dot"></i>`})}).addTo(M.pins)}
   };
   M.refresh=()=>{
     const v=visible();M.box=v;M.shown=v.kept;M.draw();clearTimeout(M.wait);
