@@ -29,15 +29,15 @@ input[type=search]{flex:1;min-width:0;font:600 17px system-ui;color:var(--weathe
 #cur{position:fixed;z-index:950;left:var(--cw);right:0;height:0;border-top:3px solid var(--weather-sun);pointer-events:none;box-shadow:0 0 10px #ffc92888}
 #cur::before{content:"";position:absolute;left:-8px;top:-10px;width:16px;height:16px;border-radius:50%;background:var(--weather-sun);box-shadow:0 0 12px #ffc928}
 .city,.me{display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .3s}.me{justify-content:flex-end}
-.card{display:flex;align-items:center;gap:6px;padding:6px 14px 6px 8px;border-radius:22px;background:rgba(5,27,53,.9);border:1px solid rgba(89,164,241,.55);box-shadow:0 8px 20px #000a;backdrop-filter:blur(12px);color:var(--weather-text);line-height:1.08;white-space:nowrap}
+.card{display:flex;align-items:center;gap:4px;padding:4px 10px 4px 5px;border-radius:16px;background:rgba(5,27,53,.9);border:1px solid rgba(89,164,241,.55);box-shadow:0 8px 20px #000a;backdrop-filter:blur(12px);color:var(--weather-text);line-height:1.08;white-space:nowrap}
 .card.sun{border:2px solid var(--weather-sun);box-shadow:0 0 14px #ffc92866,0 8px 20px #000a}
-.card img{width:40px;height:40px;flex:none}.card>div{text-align:left}
-.card em{display:block;font:600 12px system-ui;font-style:normal;text-align:center;max-width:84px;overflow:hidden;text-overflow:ellipsis}
-.card b{font:700 22px system-ui;letter-spacing:-.5px}.card u{font:500 14px system-ui;text-decoration:none;color:#d8e7fb;margin-left:2px}
-.card small{display:block;font:600 12px system-ui;color:var(--weather-cyan)}.card small.dry{color:var(--weather-text);font-weight:500}
-.card.hl{background:linear-gradient(160deg,#ffffff,#d9e9fb);color:#0b2a4f;border:1px solid #fff;padding:8px 18px 8px 8px;box-shadow:0 10px 26px #000b}
-.card.hl img{width:54px;height:54px;background:linear-gradient(160deg,#1a6fd0,#0d4a99);border-radius:50%;padding:5px}.card.hl b{font-size:27px}.card.hl u{color:#1d5fa8}.card.hl small,.card.hl small.dry{color:#0b2a4f}.card.hl em{color:#0b2a4f;font-size:14px}
-.me svg{width:34px;height:42px;margin-top:4px;filter:drop-shadow(0 3px 6px #0009)}
+.card img{width:28px;height:28px;flex:none}.card>div{text-align:left}
+.card em{display:block;font:600 10px system-ui;font-style:normal;text-align:center;max-width:70px;overflow:hidden;text-overflow:ellipsis}
+.card b{font:700 16px system-ui;letter-spacing:-.3px}.card u{font:500 11px system-ui;text-decoration:none;color:#d8e7fb;margin-left:2px}
+.card small{display:block;font:600 10px system-ui;color:var(--weather-cyan)}.card small.dry{color:var(--weather-text);font-weight:500}
+.card.hl{background:linear-gradient(160deg,#ffffff,#d9e9fb);color:#0b2a4f;border:1px solid #fff;padding:5px 12px 5px 5px;box-shadow:0 10px 26px #000b}
+.card.hl img{width:38px;height:38px;background:linear-gradient(160deg,#1a6fd0,#0d4a99);border-radius:50%;padding:4px}.card.hl b{font-size:20px}.card.hl u{color:#1d5fa8}.card.hl small,.card.hl small.dry{color:#0b2a4f}.card.hl em{color:#0b2a4f;font-size:11px}
+.me svg{width:26px;height:32px;margin-top:4px;filter:drop-shadow(0 3px 6px #0009)}
 .leaflet-control-attribution{background:rgba(5,27,53,.9)!important;color:#d8e7fb!important;border:1px solid var(--weather-border);border-radius:18px;padding:5px 14px!important;margin:0 10px calc(8px + env(safe-area-inset-bottom)) 0!important;font-size:11px!important}
 .leaflet-control-attribution a{color:#d8e7fb!important}
 .leaflet-top.leaflet-right{top:auto;bottom:calc(var(--dh,0px) + 44px)}.leaflet-bottom{bottom:var(--dh,0px)}
@@ -134,18 +134,18 @@ async function drawRibbon(){
   for(const [t,k] of labels){const y=yOf((t-NOW)/HR),l=local(t),v=valueAt(P,t,LIMIT);
     if(k!=="d"&&l.slice(11,16)==="00:00")continue;ROWS.push(y);
     x.textAlign="left";
-    if(k!=="d"){x.font="500 14px system-ui";x.fillStyle="#d8e7fb";x.fillText(k==="m"?l.slice(11,16):l.slice(11,13)+" h",12,y)}
+    if(k!=="d"){x.font="500 12px system-ui";x.fillStyle="#d8e7fb";x.fillText(k==="m"?l.slice(11,16):l.slice(11,13)+" h",12,y)}
     if(!v)continue;
     const im=IMG[wname(v.code,night(t))];
-    if(k!=="m"&&im?.complete)x.drawImage(im,k==="d"?14:50,y-15,30,30);
-    x.font="700 16px system-ui";x.fillStyle="#F4F8FF";
-    if(k==="d"){x.fillText(fmt(v.temp)+"°",52,y);x.font="500 13px system-ui";x.fillStyle="#B8CBE4";x.fillText(fmt(v.tmin)+"°",88,y)}
+    if(k!=="m"&&im?.complete)x.drawImage(im,k==="d"?14:48,y-13,26,26);
+    x.font="700 14px system-ui";x.fillStyle="#F4F8FF";
+    if(k==="d"){x.fillText(fmt(v.temp)+"°",52,y);x.font="500 12px system-ui";x.fillStyle="#B8CBE4";x.fillText(fmt(v.tmin)+"°",84,y)}
     else x.fillText(fmt(v.temp)+"°",k==="m"?64:86,y);
     const mm=v.rain,show=v.daily?mm>=1:mm>=.1;
-    if(show){x.textAlign="right";x.font="700 11px system-ui";x.fillStyle="#7DDCFF";x.fillText(fmt(mm,mm<10?1:0),CW-8,y-5);x.font="10px system-ui";x.fillText("mm",CW-8,y+7)}}
+    if(show){x.textAlign="right";x.font="700 10px system-ui";x.fillStyle="#7DDCFF";x.fillText(fmt(mm,mm<10?1:0),CW-8,y-5);x.font="9px system-ui";x.fillText("mm",CW-8,y+7)}}
   for(const t of days){const y=yOf((t-NOW)/HR);if(y<=0||y>=TOTAL)continue;
-    x.font="700 14px system-ui";x.textAlign="center";const lab=dayName(t,{weekday:"long",day:"numeric"}),wd=x.measureText(lab).width+30;
-    x.fillStyle="#0a2d56";x.strokeStyle="rgba(130,190,255,.45)";x.lineWidth=1;x.beginPath();x.roundRect((CW-wd)/2,y-13,wd,26,13);x.fill();x.stroke();x.fillStyle="#F4F8FF";x.fillText(lab,CW/2,y+1)}
+    x.font="700 12px system-ui";x.textAlign="center";const lab=dayName(t,{weekday:"long",day:"numeric"}),wd=x.measureText(lab).width+30;
+    x.fillStyle="#0a2d56";x.strokeStyle="rgba(130,190,255,.45)";x.lineWidth=1;x.beginPath();x.roundRect((CW-wd)/2,y-11,wd,22,11);x.fill();x.stroke();x.fillStyle="#F4F8FF";x.fillText(lab,CW/2,y+1)}
   const y0=yOf(0);x.fillStyle="#ff7b7b";x.fillRect(8,y0-1,CW-16,2);x.font="700 9px system-ui";x.textAlign="right";x.fillText("MAINTENANT",CW-10,y0-8);
 }
 
@@ -212,10 +212,10 @@ function card(name,v,dd,nt,hl){
 }
 const cityData={};let cityMarks=[];
 function pickCities(){
-  cities.clearLayers();cityMarks=[];const size=map.getSize(),w=124,h=68,taken=[];
-  if(place){const q=map.latLngToContainerPoint([place.lat,place.lon]);taken.push({x:q.x,y:q.y-50,w:170,h:110})}
+  cities.clearLayers();cityMarks=[];const size=map.getSize(),w=92,h=50,taken=[];
+  if(place){const q=map.latLngToContainerPoint([place.lat,place.lon]);taken.push({x:q.x,y:q.y-38,w:130,h:84})}
   for(const c of VILLES){if(cityMarks.length>=28)break;const q=map.latLngToContainerPoint([c[1],c[2]]);
-    const hh=document.querySelector("header").offsetHeight;if(q.x<cwPx()+w/2+4||q.y<hh+h/2||q.x>size.x-w/2-4||q.y>size.y-$("days").offsetHeight-h/2-60)continue;
+    const hh=document.querySelector("header").offsetHeight;if(q.x<cwPx()+w/2+4||q.y<hh+h/2||q.x>size.x-w/2-4||q.y>size.y-$("days").offsetHeight-h/2-(q.x>size.x-110?100:44))continue;
     if(taken.some(o=>Math.abs(o.x-q.x)<(o.w+w)/2&&Math.abs(o.y-q.y)<(o.h+h)/2))continue;taken.push({x:q.x,y:q.y,w,h});
     cityMarks.push({c,key:"",m:L.marker([c[1],c[2]],{title:c[0],icon:L.divIcon({className:"city",iconSize:[w,h],html:""})}).on("click",()=>setPlace({name:c[0],lat:c[1],lon:c[2],keep:true})).addTo(cities)})}
   update(curH);
@@ -256,7 +256,7 @@ let dayOn="";
 function renderDays(){
   const today=local(NOW).slice(0,10),list=P.D.filter(r=>r.day>=today).slice(0,14);
   $("days").innerHTML=list.map((r,i)=>`<button data-day="${r.day}"><small>${i?dayName(r.t,{weekday:"short",day:"numeric"}).replace(".",""):"Auj."}</small>${ico(r.code,false)}<b>${fmt(r.temp)}°</b><u>${fmt(r.tmin)}°</u>${r.rain>=1?`<i>${fmt(r.rain,r.rain<10?1:0)} mm</i>`:'<i class="dry">sec</i>'}</button>`).join("");
-  dayOn="";layout();update(curH);
+  dayOn="";layout();pickCities();
 }
 $("days").onclick=e=>{const b=e.target.closest("[data-day]");if(!b)return;const r=P.D.find(x=>x.day===b.dataset.day);
   const h=b.dataset.day===local(NOW).slice(0,10)?0:Math.min(359,(r.t-NOW)/HR);$("col").scrollTo({top:yOf(h),behavior:"smooth"})};
@@ -277,7 +277,7 @@ addEventListener("resize",()=>{const h=curH;layout();$("col").scrollTop=yOf(h)})
 async function setPlace(p){
   place=p;const id=++seq;store("lieu",p);$("q").value=p.name;$("q").blur();$("sugg").hidden=true;$("msg").textContent="";
   radar=null;over?.remove();over=null;meMark?.remove();
-  meMark=L.marker([p.lat,p.lon],{zIndexOffset:1000,interactive:false,icon:L.divIcon({className:"me",iconSize:[190,120],iconAnchor:[95,118],html:`<div class="card hl"><span>…</span></div><svg viewBox="0 0 34 42"><path d="M17 40S3 25 3 15a14 14 0 1 1 28 0c0 10-14 25-14 25Z" fill="#1677E8" stroke="#fff" stroke-width="3"/><circle cx="17" cy="15" r="5.5" fill="#fff"/></svg>`})}).addTo(map);
+  meMark=L.marker([p.lat,p.lon],{zIndexOffset:1000,interactive:false,icon:L.divIcon({className:"me",iconSize:[150,92],iconAnchor:[75,90],html:`<div class="card hl"><span>…</span></div><svg viewBox="0 0 34 42"><path d="M17 40S3 25 3 15a14 14 0 1 1 28 0c0 10-14 25-14 25Z" fill="#1677E8" stroke="#fff" stroke-width="3"/><circle cx="17" cy="15" r="5.5" fill="#fff"/></svg>`})}).addTo(map);
   if(!p.keep){map.setView([p.lat,p.lon],7.5,{animate:false});map.panBy([-80,40],{animate:false})}else pickCities();
   loadRadar(p,id).catch(()=>{});
   try{
