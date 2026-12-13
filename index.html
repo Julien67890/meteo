@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1d3a">
 <title>Ciel — Météo France</title>
@@ -30,7 +31,7 @@ h2{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mu);
 .chip{flex:0 0 58px;padding:8px 0;text-align:center}.chip small{display:block;color:var(--mu);font-size:11px;text-transform:capitalize}.chip.on{background:var(--ac);color:#06203d}.chip.on small{color:#06203d}
 #france,#hmap{height:380px;border-radius:16px;background:#16335f}#rmap{height:390px;border-radius:16px;background:#16335f}
 #france .leaflet-tile-pane,#hmap .leaflet-tile-pane{filter:brightness(.6) saturate(.8)}
-.pin{display:flex;flex-direction:column;align-items:center;width:60px!important;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;font:700 12px system-ui;cursor:pointer}.pin svg{width:30px;height:30px;filter:drop-shadow(0 1px 3px #000a)}
+.pin{display:flex;flex-direction:column;align-items:center;width:60px!important;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;font:700 12px system-ui;cursor:pointer}.pin svg{width:26px;height:26px;filter:drop-shadow(0 1px 3px #000a)}
 details{border-top:1px solid var(--line)}details:first-of-type{border-top:0}
 summary{display:grid;align-items:center;gap:8px;padding:10px 2px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
 .day summary{grid-template-columns:52px 30px 38px 30px 1fr 30px}.day summary svg,.hour summary svg{width:30px;height:30px}
@@ -48,6 +49,7 @@ nav button{flex:1;max-width:300px;padding:11px;border-color:transparent;backgrou
 .leaflet-control-attribution{font-size:9px!important}
 .layers{display:flex;gap:6px;margin-bottom:10px}.layers button{flex:1;padding:7px 0;font-size:11.5px;border-radius:10px}.layers button.on{background:var(--ac);color:#06203d;font-weight:700}
 .when{font-weight:700;font-size:16px;margin-bottom:8px}.when::first-letter{text-transform:uppercase}.val{padding:3px 7px;border-radius:9px;font:700 13px system-ui;color:#06203d;text-shadow:none;white-space:nowrap;box-shadow:0 1px 4px #000a}
+.pin em{font:600 10px system-ui;font-style:normal;white-space:nowrap}#next .chip svg{width:30px;height:30px}#next .chip b{display:block}
 </style>
 </head>
 <body>
@@ -61,8 +63,9 @@ nav button{flex:1;max-width:300px;padding:11px;border-color:transparent;backgrou
 
 <section id="tab-fr">
 <div class="card"><h2>La France sur 15 jours</h2><div class="when" id="fr-when">Chargement…</div><div class="layers" id="fr-layers"></div><div id="france"></div>
+<div class="src" id="fr-err"></div>
 <div class="bar"><button class="pl" id="fr-play" aria-label="Lecture">▶</button><input type="range" class="sl" id="fr-t" min="0" max="0" value="0" aria-label="Avancer dans le temps"></div>
-<div class="src">Température : maximale et minimale du jour. Au-delà de 7 jours, c'est une tendance. Touchez une ville pour son détail.</div></div>
+<div class="src">Température : maximale et minimale du jour. Au-delà de 7 jours, c'est une tendance. Zoomez pour voir toutes les préfectures et sous-préfectures, touchez une ville pour son détail.</div></div>
 <div class="card"><h2 id="t15">15 jours</h2><div id="list"></div></div>
 </section>
 
@@ -70,23 +73,25 @@ nav button{flex:1;max-width:300px;padding:11px;border-color:transparent;backgrou
 <div class="card"><h2>Pluie autour de vous</h2><div id="verdict">Chargement du radar…</div><div id="rmap"></div>
 <div class="bar"><button id="play" aria-label="Lecture">▶</button><input type="range" id="t" min="0" max="0" value="0" aria-label="Instant"><span id="lab"></span></div>
 <div class="src">Radar : <a href="https://www.rainviewer.com">RainViewer</a> · « Estimation » : déplacement des pluies prolongé sur 2 h, sans naissance ni disparition d'averses.</div></div>
+<div class="card"><h2>12 prochaines heures · moyenne de 5 modèles</h2><div class="scroll" id="next"></div><div class="src">Pluie moyenne en mm, puis nombre de modèles qui annoncent de la pluie.</div></div>
 </section>
 
 <section id="tab-h" hidden>
 <div class="card"><h2>La France sur 3 jours</h2><div class="when" id="h-when">Chargement…</div><div class="layers" id="h-layers"></div><div id="hmap"></div>
+<div class="src" id="h-err"></div>
 <div class="bar"><button class="pl" id="h-play" aria-label="Lecture">▶</button><input type="range" class="sl" id="h-t" min="0" max="0" value="0" aria-label="Avancer dans le temps"></div>
-<div class="src">Matin 6 h–12 h, après-midi 12 h–20 h, nuit 20 h–6 h. Température : maximale de la tranche (minimale la nuit). Pluie : cumul. Vent et rafales : maximum.</div></div>
-<div class="card"><h2>Heure par heure · 5 modèles</h2><div id="hours"></div>
+<div class="src">Matin 6 h–12 h, après-midi 12 h–20 h, nuit 20 h–6 h. Température : maximale de la tranche (minimale la nuit). Pluie : cumul. Vent et rafales : maximum. Zoomez pour voir plus de villes.</div></div>
+<div class="card"><h2>Heure par heure · moyenne de 5 modèles</h2><div id="hours"></div>
 <div class="src">Pastille : modèles d'accord (vert), écart moyen (orange), incertain (rouge). 📡 : radar pris en compte. Touchez une heure pour comparer.</div></div>
 </section>
-<div class="src" style="text-align:center">Prévisions : <a href="https://open-meteo.com">Open-Meteo</a></div>
+<div class="src" style="text-align:center">Prévisions : moyenne de Météo-France, ECMWF, GFS, ICON et UKMO via <a href="https://open-meteo.com">Open-Meteo</a> · Version <span id="ver"></span></div>
 </main>
 <nav><button id="b-fr" class="on">🗺️ 15 jours</button><button id="b-p">🌧️ Pluie</button><button id="b-h">🕒 Heures</button></nav>
+<script src="villes.js?v=4"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
 const num=v=>v.filter(x=>x!=null);
-const median=v=>{const s=num(v).sort((a,b)=>a-b),n=s.length;return n?(s[(n-1)>>1]+s[n>>1])/2:null};
 const spread=v=>{const s=num(v);return s.length?Math.max(...s)-Math.min(...s):0};
 const fmt=(x,d=0)=>x==null?"–":x.toFixed(d).replace(".",",");
 const date=(d,o)=>new Date(d+"T12:00").toLocaleDateString("fr-FR",o);
@@ -102,31 +107,54 @@ function icon(c){const k=kind(c)[0];const body={sun:SUN(32,32,13),part:SUN(40,22
 const SKY={sun:"#1f6fc4",part:"#2562a8",cloud:"#3d5578",rain:"#2b4468",shower:"#2f4f7c",snow:"#56749c",storm:"#38325e",fog:"#566580"};
 
 /* lieu */
-let place=null, seq=0;
+const VERSION="4";
+let place=null, seq=0, model=null;
 const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+
+/* 5 modèles : toutes les valeurs affichées sont leur moyenne */
+const MODELS={meteofrance_seamless:"Météo-France",ecmwf_ifs025:"ECMWF",gfs_seamless:"GFS",icon_seamless:"ICON",ukmo_seamless:"UKMO"};
+const KEYS=Object.keys(MODELS);
+const VARS=["temperature_2m","precipitation","wind_speed_10m","wind_gusts_10m","weather_code"];
+const DAILY=["weather_code","temperature_2m_max","temperature_2m_min","precipitation_sum","wind_speed_10m_max","wind_gusts_10m_max"];
+const mean=v=>{const s=num(v);return s.length?s.reduce((a,b)=>a+b,0)/s.length:null};
+const each=(o,name,i)=>KEYS.map(k=>o[name+"_"+k]?.[i]??null);
+function vote(v){const n={};num(v).forEach(c=>{const i=kind(c)[0];n[i]=n[i]||{k:0,c};n[i].k++;n[i].c=Math.max(n[i].c,c)});const b=Object.values(n).sort((a,b)=>b.k-a.k||b.c-a.c)[0];return b?b.c:null}
+const avg=(o,name,i)=>name==="weather_code"?vote(each(o,name,i)):mean(each(o,name,i));
+const round=x=>x==null?null:Math.round(x*10)/10;
+const parisNow=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"}).format(new Date()).replace(" ","T");
+
 async function setPlace(p){
   place=p;const id=++seq;store("lieu",p);$("q").value="";$("sugg").hidden=true;$("msg").textContent="Chargement…";
-  stopPlay();radar=null;model=null;$("hours").innerHTML="";$("verdict").textContent="Chargement du radar…";$("lab").textContent="";if(layer){layer.remove();layer=null}
-  const at=`&latitude=${p.lat}&longitude=${p.lon}`;
-  try{
-    const d=await getJSON(API+at+"&forecast_days=15&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max,sunrise,sunset");
-    if(id!==seq)return;renderHero(d);renderList(d);$("msg").textContent="";
-  }catch(e){if(id===seq){$("msg").textContent="Impossible de charger la météo ("+e.message+").";$("hero").innerHTML="";$("list").innerHTML=""}}
+  stopPlay();radar=null;model=null;$("hours").innerHTML="";$("next").innerHTML="";$("verdict").textContent="Chargement du radar…";$("lab").textContent="";if(layer){layer.remove();layer=null}
   rview();
-  getJSON(API+at+`&forecast_days=3&hourly=${VARS}&models=${Object.keys(MODELS)}`).then(d=>{if(id===seq){model=d;renderHours()}}).catch(()=>{if(id===seq)$("hours").textContent="Prévision horaire indisponible."});
   loadRadar(p,id).catch(()=>{if(id===seq)$("verdict").textContent="Radar indisponible pour le moment."});
+  try{
+    const d=await getJSON(API+`&latitude=${p.lat}&longitude=${p.lon}&forecast_days=15&models=${KEYS}&hourly=${VARS},apparent_temperature,relative_humidity_2m&daily=${DAILY},sunrise,sunset`);
+    if(id!==seq)return;model=d;renderHero(d);renderList(d);renderHours();renderNext();$("msg").textContent="";
+  }catch(e){if(id===seq){$("msg").textContent="Impossible de charger la météo ("+e.message+").";$("hero").innerHTML="";$("list").innerHTML=""}}
 }
+const hourIndex=d=>{const now=new Date(Date.now()+d.utc_offset_seconds*1000).toISOString().slice(0,13);return Math.max(0,d.hourly.time.findIndex(t=>t.slice(0,13)>=now))};
 function renderHero(d){
-  const c=d.current,k=kind(c.weather_code);document.body.style.setProperty("--sky1",SKY[k[0]]);
-  $("hero").innerHTML=`<h1>${esc(place.name)}</h1><div class="now">${icon(c.weather_code)}<b>${fmt(c.temperature_2m)}°</b></div><div>${k[1]} · <span class="mu">ressenti ${fmt(c.apparent_temperature)}°</span></div>
-  <div class="chips"><span>💨 ${fmt(c.wind_speed_10m)} km/h</span><span>💧 ${fmt(c.relative_humidity_2m)} %</span><span>🌅 ${d.daily.sunrise[0].slice(11)}</span><span>🌇 ${d.daily.sunset[0].slice(11)}</span></div>`;
+  const h=d.hourly,i=hourIndex(d),a=n=>avg(h,n,i),code=a("weather_code"),k=kind(code);
+  document.body.style.setProperty("--sky1",SKY[k[0]]);
+  const sun=n=>each(d.daily,n,0).find(x=>x)?.slice(11)??"–";
+  $("hero").innerHTML=`<h1>${esc(place.name)}</h1><div class="now">${icon(code)}<b>${fmt(a("temperature_2m"))}°</b></div><div>${k[1]} · <span class="mu">ressenti ${fmt(a("apparent_temperature"))}°</span></div>
+  <div class="chips"><span>💨 ${fmt(a("wind_speed_10m"))} km/h</span><span>💧 ${fmt(a("relative_humidity_2m"))} %</span><span>🌅 ${sun("sunrise")}</span><span>🌇 ${sun("sunset")}</span></div>`;
 }
 function renderList(d){
-  const x=d.daily,min=Math.min(...num(x.temperature_2m_min)),max=Math.max(...num(x.temperature_2m_max)),w=max-min||1;
+  const x=d.daily,days=x.time.map((t,i)=>{const r=each(x,"precipitation_sum",i);return{t,n:num(each(x,"temperature_2m_max",i)).length,
+    code:avg(x,"weather_code",i),max:avg(x,"temperature_2m_max",i),min:avg(x,"temperature_2m_min",i),rain:mean(r),
+    pct:num(r).length?100*num(r).filter(v=>v>=1).length/num(r).length:null,gust:avg(x,"wind_gusts_10m_max",i)}}).filter(o=>o.n);
+  const min=Math.min(...num(days.map(o=>o.min))),max=Math.max(...num(days.map(o=>o.max))),w=max-min||1;
   $("t15").textContent="15 jours · "+place.name;
-  $("list").innerHTML=x.time.map((t,i)=>`<details class="day"><summary><b>${i?date(t,{weekday:"short",day:"numeric"}):"Auj."}</b>${icon(x.weather_code[i])}<span class="pp">${x.precipitation_probability_max[i]>=20?fmt(x.precipitation_probability_max[i])+" %":""}</span><span class="lo">${fmt(x.temperature_2m_min[i])}°</span>
-  <span class="range"><i style="left:${100*(x.temperature_2m_min[i]-min)/w}%;right:${100*(max-x.temperature_2m_max[i])/w}%"></i></span><span>${fmt(x.temperature_2m_max[i])}°</span></summary>
-  <div class="more"><span>${kind(x.weather_code[i])[1]}</span><span>· pluie ${fmt(x.precipitation_sum[i],1)} mm</span><span>· rafales ${fmt(x.wind_gusts_10m_max[i])} km/h</span></div></details>`).join("");
+  $("list").innerHTML=days.map((o,i)=>`<details class="day"><summary><b>${i?date(o.t,{weekday:"short",day:"numeric"}):"Auj."}</b>${icon(o.code)}<span class="pp">${o.pct>=20?fmt(o.pct)+" %":""}</span><span class="lo">${fmt(o.min)}°</span>
+  <span class="range"><i style="left:${100*(o.min-min)/w}%;right:${100*(max-o.max)/w}%"></i></span><span>${fmt(o.max)}°</span></summary>
+  <div class="more"><span>${kind(o.code)[1]}</span><span>· pluie ${fmt(o.rain,1)} mm</span><span>· rafales ${fmt(o.gust)} km/h</span><span>· moyenne de ${o.n} modèle${o.n>1?"s":""}</span></div></details>`).join("");
+}
+function renderNext(){
+  if(!model)return;const h=model.hourly,i0=hourIndex(model);
+  $("next").innerHTML=Array.from({length:12},(_,k)=>i0+k).filter(i=>h.time[i+1]).map(i=>{const r=num(each(h,"precipitation",i+1));
+    return `<div class="chip"><small>${h.time[i].slice(11,13)} h</small>${icon(avg(h,"weather_code",i))}<b>${fmt(mean(r),1)}</b><small>mm · ${r.filter(v=>v>=.1).length}/${r.length}</small></div>`}).join("");
 }
 function locate(){
   const fail=()=>{$("msg").textContent="Position indisponible : recherchez votre ville.";if(!place)setPlace({name:"Bordeaux",lat:44.84,lon:-0.58})};
@@ -148,81 +176,92 @@ $("q").oninput=()=>{clearTimeout(typing);const v=$("q").value.trim();if(v.length
   }catch(e){$("msg").textContent="Recherche indisponible."}},300)};
 $("q").onkeydown=e=>{if(e.key==="Enter")$("sugg").querySelector("[data-i]")?.click()};
 
-/* cartes de France avec barre de temps */
-const CITIES=[["Lille",50.63,3.06],["Paris",48.86,2.35],["Strasbourg",48.58,7.75],["Brest",48.39,-4.49],["Nantes",47.22,-1.55],["Dijon",47.32,5.04],["Bordeaux",44.84,-.58],["Clermont-Ferrand",45.78,3.09],["Lyon",45.76,4.84],["Toulouse",43.6,1.44],["Marseille",43.3,5.37],["Nice",43.7,7.27],["Ajaccio",41.93,8.74]];
+/* cartes de France : villes sans chevauchement, données chargées pour les villes visibles seulement */
 const LAYERS={temps:"Temps",temp:"Temp.",rain:"Pluie mm",wind:"Vent km/h",gust:"Raf. km/h"};
 const scale=(v,steps,cols)=>cols[steps.filter(s=>v>=s).length];
 const pill=(txt,c)=>`<span class="val" style="background:${c}">${txt}</span>`;
 function cell(layer,x){
-  if(!x||x.t==null)return"–";
+  if(!x||x.t==null)return pill("…","#cbd5e1");
   if(layer==="temps")return icon(x.code)+`<span>${fmt(x.t)}°${x.tmin==null?"":` <span style="color:#a9d8ff">${fmt(x.tmin)}°</span>`}</span>`;
   if(layer==="temp")return pill(fmt(x.t)+"°",scale(x.t,[0,8,15,22,29],["#a5b4fc","#7dd3fc","#86efac","#fde047","#fdba74","#f87171"]));
   if(layer==="rain")return pill(fmt(x.rain,x.rain<10?1:0),scale(x.rain??0,[.1,2,6,15],["#e2e8f0","#bae6fd","#60a5fa","#818cf8","#e879f9"]));
-  const v=x[layer];return pill(fmt(v),scale(v??0,[20,40,60,90],["#bbf7d0","#fde047","#fdba74","#f87171","#e879f9"]));
+  return pill(fmt(x[layer]),scale(x[layer]??0,[20,40,60,90],["#bbf7d0","#fde047","#fdba74","#f87171","#e879f9"]));
 }
-function franceMap(mid,p){
-  const M={map:null,pins:null,steps:[],i:0,layer:"temps",timer:null};
-  const stop=()=>{clearInterval(M.timer);M.timer=null;$(p+"-play").textContent="▶"};
-  M.stop=stop;
-  M.draw=()=>{
-    const st=M.steps[M.i];if(!st)return;$(p+"-when").textContent=st.label;$(p+"-t").value=M.i;
-    if(!M.map)return;M.pins.clearLayers();
-    CITIES.forEach(([name,lat,lon],j)=>L.marker([lat,lon],{title:name,icon:L.divIcon({className:"pin",iconSize:[60,44],html:cell(M.layer,st.cities[j])})})
-      .on("click",()=>{setPlace({name,lat,lon});scrollTo({top:0,behavior:"smooth"})}).addTo(M.pins));
-  };
-  M.show=()=>{
-    if(!M.map){M.map=L.map(mid,{zoomSnap:.25,zoomControl:false,scrollWheelZoom:false}).fitBounds([[41.6,-4.6],[50.9,8.8]],{padding:[30,20]});
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{attribution:"Esri, Maxar"}).addTo(M.map);M.pins=L.layerGroup().addTo(M.map)}
-    else M.map.invalidateSize();
-    M.draw();
-  };
-  M.load=steps=>{M.steps=steps;M.i=0;$(p+"-t").max=steps.length-1;M.draw()};
-  $(p+"-layers").innerHTML=Object.entries(LAYERS).map(([k,n])=>`<button data-l="${k}" class="${k==="temps"?"on":""}">${n}</button>`).join("");
-  [...$(p+"-layers").children].forEach(b=>b.onclick=()=>{M.layer=b.dataset.l;[...$(p+"-layers").children].forEach(x=>x.classList.toggle("on",x===b));M.draw()});
-  $(p+"-t").oninput=e=>{stop();M.i=+e.target.value;M.draw()};
-  $(p+"-play").onclick=()=>{if(M.timer)return stop();if(!M.steps.length)return;$(p+"-play").textContent="⏸";M.timer=setInterval(()=>{M.i=(M.i+1)%M.steps.length;M.draw()},900)};
-  return M;
-}
-const FR=franceMap("france","fr"),HR=franceMap("hmap","h");
-const COORDS=`&latitude=${CITIES.map(c=>c[1])}&longitude=${CITIES.map(c=>c[2])}`;
-async function loadDays(){
+const TTL=36e5, busy=new Set();
+const cacheKey=(type,c)=>`m4:${type}:${c[1]},${c[2]}`;
+const cached=(type,c)=>{const v=store(cacheKey(type,c));return v&&Date.now()-v.at<TTL?v:null};
+async function fetchCities(type,cities){
+  const todo=cities.filter(c=>!cached(type,c)&&!busy.has(cacheKey(type,c)));if(!todo.length)return false;
+  todo.forEach(c=>busy.add(cacheKey(type,c)));
   try{
-    const d=await getJSON(API+COORDS+"&forecast_days=15&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max");
-    FR.load(d[0].daily.time.map((t,i)=>({label:i?date(t,{weekday:"long",day:"numeric",month:"long"}):"Aujourd'hui",
-      cities:d.map(({daily:x})=>({code:x.weather_code[i],t:x.temperature_2m_max[i],tmin:x.temperature_2m_min[i],rain:x.precipitation_sum[i],wind:x.wind_speed_10m_max[i],gust:x.wind_gusts_10m_max[i]}))})));
-  }catch(e){$("fr-when").textContent="Carte indisponible."}
-}
-/* 9 tranches à venir : matin, après-midi, nuit */
-function periods(d){
-  const h=d[0].hourly.time,now=new Date(Date.now()+d[0].utc_offset_seconds*1000).toISOString().slice(0,13),out=[];
-  const stamp=(day,hour)=>new Date(Date.parse(day+"T00:00Z")+hour*36e5).toISOString().slice(0,13);
-  const first=new Date(Date.parse(h[0].slice(0,10)+"T00:00Z")-864e5).toISOString().slice(0,10);
-  for(let k=0;out.length<9&&k<7;k++){
-    const day=stamp(first,24*k).slice(0,10);
-    for(const [name,from,to] of [["matin",6,12],["après-midi",12,20],["nuit",20,30]]){
-      const a=stamp(day,from),b=stamp(day,to);if(b<=now||out.length>=9)continue;
-      const idx=[],rainIdx=[];h.forEach((t,i)=>{const x=t.slice(0,13);if(x>=a&&x<b)idx.push(i);if(x>a&&x<=b)rainIdx.push(i)});
-      if(!idx.length)continue;
-      out.push({label:date(day,{weekday:"long",day:"numeric"})+" · "+name,cities:d.map(({hourly:y})=>{
-        const get=(v,ix=idx)=>num(ix.map(i=>y[v][i])),agg=(f,v)=>v.length?f(...v):null,temps=get("temperature_2m"),rain=get("precipitation",rainIdx);
-        return{code:vote(get("weather_code")),t:agg(name==="nuit"?Math.min:Math.max,temps),rain:rain.length?rain.reduce((x,z)=>x+z,0):null,wind:agg(Math.max,get("wind_speed_10m")),gust:agg(Math.max,get("wind_gusts_10m"))}})});
+    for(let s=0;s<todo.length;s+=40){
+      const part=todo.slice(s,s+40),q=type==="d"?`&forecast_days=15&daily=${DAILY}`:`&forecast_days=4&hourly=${VARS}`;
+      let d=await getJSON(API+`&latitude=${part.map(c=>c[1])}&longitude=${part.map(c=>c[2])}&models=${KEYS}${q}`);d=[].concat(d);
+      part.forEach((c,j)=>{const o=type==="d"?d[j].daily:d[j].hourly,v={};
+        (type==="d"?DAILY:VARS).forEach(n=>v[n]=o.time.map((t,i)=>round(avg(o,n,i))));
+        store(cacheKey(type,c),{at:Date.now(),time:o.time,v})});
     }
-  }
+  }finally{todo.forEach(c=>busy.delete(cacheKey(type,c)))}
+  return true;
+}
+function value(type,c,step){
+  const data=cached(type,c);if(!data)return null;const v=data.v;
+  if(type==="d"){const i=data.time.indexOf(step.day);if(i<0)return null;
+    return{code:v.weather_code[i],t:v.temperature_2m_max[i],tmin:v.temperature_2m_min[i],rain:v.precipitation_sum[i],wind:v.wind_speed_10m_max[i],gust:v.wind_gusts_10m_max[i]}}
+  const idx=[],ri=[];data.time.forEach((t,i)=>{const x=t.slice(0,13);if(x>=step.a&&x<step.b)idx.push(i);if(x>step.a&&x<=step.b)ri.push(i)});
+  const get=(n,ix=idx)=>num(ix.map(i=>v[n][i])),agg=(f,l)=>l.length?f(...l):null,rain=get("precipitation",ri);
+  return{code:vote(get("weather_code")),t:agg(step.night?Math.min:Math.max,get("temperature_2m")),rain:rain.length?rain.reduce((x,y)=>x+y,0):null,wind:agg(Math.max,get("wind_speed_10m")),gust:agg(Math.max,get("wind_gusts_10m"))};
+}
+const addHours=(day,n)=>new Date(Date.parse(day+"T00:00Z")+n*36e5).toISOString().slice(0,13);
+function daySteps(){const today=parisNow().slice(0,10);return Array.from({length:15},(_,i)=>{const day=addHours(today,24*i).slice(0,10);return{day,label:i?date(day,{weekday:"long",day:"numeric",month:"long"}):"Aujourd'hui"}})}
+/* 9 tranches à venir : matin, après-midi, nuit */
+function periodSteps(){
+  const now=parisNow().slice(0,13),first=addHours(now.slice(0,10),-24).slice(0,10),out=[];
+  for(let k=0;out.length<9&&k<7;k++){const day=addHours(first,24*k).slice(0,10);
+    for(const [name,from,to] of [["matin",6,12],["après-midi",12,20],["nuit",20,30]]){const b=addHours(day,to);
+      if(b>now&&out.length<9)out.push({a:addHours(day,from),b,night:name==="nuit",label:date(day,{weekday:"long",day:"numeric"})+" · "+name})}}
   return out;
 }
-async function loadPeriods(){
-  try{
-    const d=await getJSON(API+COORDS+`&forecast_days=4&hourly=${VARS}`);
-    HR.load(periods(d));
-  }catch(e){$("h-when").textContent="Carte indisponible."}
+function franceMap(mid,p,type,makeSteps){
+  const M={map:null,pins:null,steps:[],i:0,layer:"temps",timer:null,shown:[],wait:null};
+  M.stop=()=>{clearInterval(M.timer);M.timer=null;$(p+"-play").textContent="▶"};
+  /* les grandes villes d'abord, puis préfectures, puis sous-préfectures : on garde celles qui ont la place */
+  function visible(){
+    const size=M.map.getSize(),names=M.map.getZoom()>=7.5,w=M.layer==="temps"?(names?60:42):(names?58:32),h=M.layer==="temps"?(names?50:36):(names?34:21),kept=[],pts=[];
+    for(const c of VILLES){const q=M.map.latLngToContainerPoint([c[1],c[2]]);
+      if(q.x<12||q.y<12||q.x>size.x-12||q.y>size.y-12)continue;
+      if(pts.some(o=>Math.abs(o.x-q.x)<w&&Math.abs(o.y-q.y)<h))continue;pts.push(q);kept.push(c)}
+    return kept;
+  }
+  M.draw=()=>{
+    const step=M.steps[M.i];if(!step)return;$(p+"-when").textContent=step.label;$(p+"-t").value=M.i;
+    if(!M.map)return;M.pins.clearLayers();const names=M.map.getZoom()>=7.5;
+    M.shown.forEach(c=>L.marker([c[1],c[2]],{title:c[0],icon:L.divIcon({className:"pin",iconSize:[60,44],html:cell(M.layer,value(type,c,step))+(names?`<em>${esc(c[0])}</em>`:"")})})
+      .on("click",()=>{setPlace({name:c[0],lat:c[1],lon:c[2]});scrollTo({top:0,behavior:"smooth"})}).addTo(M.pins));
+  };
+  M.refresh=()=>{
+    M.shown=visible();M.draw();clearTimeout(M.wait);
+    M.wait=setTimeout(async()=>{try{if(await fetchCities(type,M.shown)){$(p+"-err").textContent="";M.draw()}}
+      catch(e){$(p+"-err").textContent="Données indisponibles ("+e.message+"). Réessayez dans une minute."}},350);
+  };
+  M.show=()=>{
+    M.steps=makeSteps();M.i=Math.min(M.i,M.steps.length-1);$(p+"-t").max=M.steps.length-1;
+    if(!M.map){M.map=L.map(mid,{zoomSnap:.25,scrollWheelZoom:false,maxZoom:11,minZoom:4}).fitBounds([[41.6,-4.6],[50.9,8.8]],{padding:[12,10]});
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{attribution:"Esri, Maxar"}).addTo(M.map);M.pins=L.layerGroup().addTo(M.map);M.map.on("moveend",M.refresh)}
+    else M.map.invalidateSize();
+    M.refresh();
+  };
+  $(p+"-layers").innerHTML=Object.entries(LAYERS).map(([k,n])=>`<button data-l="${k}" class="${k==="temps"?"on":""}">${n}</button>`).join("");
+  [...$(p+"-layers").children].forEach(b=>b.onclick=()=>{M.layer=b.dataset.l;[...$(p+"-layers").children].forEach(x=>x.classList.toggle("on",x===b));if(M.map)M.refresh()});
+  $(p+"-t").oninput=e=>{M.stop();M.i=+e.target.value;M.draw()};
+  $(p+"-play").onclick=()=>{if(M.timer)return M.stop();$(p+"-play").textContent="⏸";M.timer=setInterval(()=>{M.i=(M.i+1)%M.steps.length;M.draw()},900)};
+  return M;
 }
+const FR=franceMap("france","fr","d",daySteps),HR=franceMap("hmap","h","h",periodSteps);
 
 /* heure par heure */
-const MODELS={meteofrance_seamless:"Météo-France",ecmwf_ifs025:"ECMWF",gfs_seamless:"GFS",icon_seamless:"ICON",ukmo_seamless:"UKMO"};
-const VARS=["temperature_2m","precipitation","wind_speed_10m","wind_gusts_10m","weather_code"];
-let model=null;
-function vote(v){const n={};num(v).forEach(c=>{const i=kind(c)[0];n[i]=n[i]||{k:0,c};n[i].k++;n[i].c=Math.max(n[i].c,c)});const b=Object.values(n).sort((a,b)=>b.k-a.k||b.c-a.c)[0];return b?b.c:null}
 function renderHours(){
+
   if(!model)return;const h=model.hourly,off=model.utc_offset_seconds,iso=t=>new Date((t+off)*1000).toISOString().slice(0,13),now=iso(Date.now()/1000);
   const open=new Set([...$("hours").querySelectorAll("details[open]")].map(e=>e.dataset.t));
   let cur="",html="",count=0;
@@ -236,7 +275,7 @@ function renderHours(){
     if(radar){const f=radar.fc.filter(x=>iso(x.time)===time.slice(0,13));if(f.length&&risk!=null){const w=f[0].min<=60?.7:.4;risk=(1-w)*risk+w*(f.some(x=>x.wet)?100:0);src="📡 "}}
     const dt=spread(temps),dw=spread(col("wind_speed_10m"));
     const level=num(temps).length<2?"mid":(dt>4||dw>20||(split&&spread(rain)>=1))?"ko":(dt>2||dw>10||split)?"mid":"ok";
-    html+=`<details class="hour" data-t="${time}" ${open.has(time)?"open":""}><summary><span>${time.slice(11,13)} h</span>${icon(vote(col("weather_code")))}<b>${fmt(median(temps))}°</b><span>${fmt(median(rain),1)} mm<small>${src}risque ${fmt(risk)} %</small></span><span>${fmt(median(col("wind_speed_10m")))} km/h<small>raf. ${fmt(median(col("wind_gusts_10m")))}</small></span><span class="dot ${level}"></span></summary>
+    html+=`<details class="hour" data-t="${time}" ${open.has(time)?"open":""}><summary><span>${time.slice(11,13)} h</span>${icon(vote(col("weather_code")))}<b>${fmt(mean(temps))}°</b><span>${fmt(mean(rain),1)} mm<small>${src}risque ${fmt(risk)} %</small></span><span>${fmt(mean(col("wind_speed_10m")))} km/h<small>raf. ${fmt(mean(col("wind_gusts_10m")))}</small></span><span class="dot ${level}"></span></summary>
     <table><tr><th>Modèle</th><th>°C</th><th>Pluie</th><th>Vent</th><th>Raf.</th></tr>${Object.values(MODELS).map((n,j)=>`<tr><td>${n}</td><td>${fmt(m[j].temperature_2m,1)}</td><td>${fmt(m[j].precipitation,1)}</td><td>${fmt(m[j].wind_speed_10m)}</td><td>${fmt(m[j].wind_gusts_10m)}</td></tr>`).join("")}</table></details>`;
   }
   $("hours").innerHTML=html;
@@ -307,9 +346,17 @@ function tab(k){
   scrollTo(0,0);FR.stop();HR.stop();stopPlay();
   if(k==="fr")FR.show();else if(k==="p")rview();else HR.show();
 }
+$("ver").textContent=VERSION;
 for(const t of ["fr","p","h"])$("b-"+t).onclick=()=>tab(t);
-FR.show();loadDays();loadPeriods();
+Object.keys(localStorage).filter(k=>k.startsWith("m")&&!k.startsWith("m4:")&&/^m\d+:/.test(k)).forEach(k=>localStorage.removeItem(k));
+FR.show();
 const saved=store("lieu");if(saved&&!saved.gps)setPlace(saved);else locate();
+if(location.protocol.startsWith("http")){
+  navigator.serviceWorker?.register("sw.js",{updateViaCache:"none"}).catch(()=>{});
+  const check=async()=>{try{const {v}=await(await fetch("version.json?"+Date.now(),{cache:"no-store"})).json();
+    if(v!==VERSION&&!location.search.includes("v="+v))location.replace(location.pathname+"?v="+v)}catch(e){}};
+  check();document.addEventListener("visibilitychange",()=>{if(!document.hidden)check()});
+}
 </script>
 </body>
 </html>
