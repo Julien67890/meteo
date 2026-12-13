@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1d3a">
+<title>Ciel — Météo France</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--glass:rgba(255,255,255,.09);--line:rgba(255,255,255,.13);--tx:#f3f7ff;--mu:#a9bbdb;--ac:#5cc8ff;--warm:#ffb454}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:#0b1d3a}
+body{margin:0;min-height:100vh;color:var(--tx);font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif;background:linear-gradient(180deg,var(--sky1,#17427d),#0b1d3a 520px) no-repeat}
+main,header{max-width:640px;margin:0 auto;padding:0 14px}main{padding-bottom:96px}
+header{padding-top:calc(12px + env(safe-area-inset-top));position:relative;z-index:1500}
+.search{display:flex;gap:8px}
+input[type=search]{flex:1;min-width:0;font:inherit;color:var(--tx);background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:12px 14px;outline:none}
+input[type=search]:focus{border-color:var(--ac)}input::placeholder{color:var(--mu)}
+button{font:inherit;color:inherit;background:var(--glass);border:1px solid var(--line);border-radius:14px;cursor:pointer}
+#gps{width:48px;font-size:20px}
+#sugg{position:absolute;left:14px;right:14px;top:calc(100% + 4px);background:#13294f;border-radius:14px;overflow:hidden;box-shadow:0 12px 30px #0008}
+#sugg button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 14px}
+.hero{text-align:center;padding:18px 0 6px}.hero h1{font-size:22px;margin:0;font-weight:600}
+.now{display:flex;justify-content:center;align-items:center;gap:12px}.now b{font-size:72px;font-weight:200;letter-spacing:-3px}.now svg{width:84px;height:84px}
+.mu{color:var(--mu)}.chips{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:8px}.chips span{background:var(--glass);border-radius:20px;padding:4px 11px;font-size:13px}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:20px;padding:12px;margin-top:12px}
+h2{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mu);margin:0 0 10px}
+.scroll{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.scroll::-webkit-scrollbar{display:none}
+.chip{flex:0 0 58px;padding:8px 0;text-align:center}.chip small{display:block;color:var(--mu);font-size:11px;text-transform:capitalize}.chip.on{background:var(--ac);color:#06203d}.chip.on small{color:#06203d}
+#france{height:420px;border-radius:16px;background:#16335f}#rmap{height:390px;border-radius:16px;background:#16335f}
+.pin{display:flex;flex-direction:column;align-items:center;width:60px!important;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;font:700 12px system-ui;cursor:pointer}.pin svg{width:30px;height:30px;filter:drop-shadow(0 1px 3px #000a)}
+details{border-top:1px solid var(--line)}details:first-of-type{border-top:0}
+summary{display:grid;align-items:center;gap:8px;padding:10px 2px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+.day summary{grid-template-columns:52px 30px 38px 30px 1fr 30px}.day summary svg,.hour summary svg{width:30px;height:30px}
+.day b{font-weight:600;text-transform:capitalize}.pp{color:var(--ac);font-size:12px}.lo{color:var(--mu);text-align:right}
+.range{height:6px;border-radius:6px;background:#ffffff1f;position:relative}.range i{position:absolute;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,var(--ac),var(--warm))}
+.more{display:flex;gap:8px;flex-wrap:wrap;padding:0 0 10px;font-size:13px;color:var(--mu)}
+.hour summary{grid-template-columns:40px 30px 38px 1fr 1fr 10px}.hour small{display:block;color:var(--mu);font-size:12px}
+.dot{width:10px;height:10px;border-radius:50%}.ok{background:#4ade80}.mid{background:#fbbf24}.ko{background:#f87171}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px}td,th{padding:5px 4px;text-align:right;border-top:1px solid var(--line)}td:first-child,th:first-child{text-align:left}th{color:var(--mu);font-weight:500}
+.bar{display:flex;gap:10px;align-items:center;margin-top:10px}#play{width:46px;height:40px}#t{flex:1;min-width:0;accent-color:var(--ac)}#lab{min-width:92px;text-align:right;font-weight:700}#lab small{display:block;font-weight:400;color:var(--mu);font-size:11px}
+#verdict{font-weight:700;font-size:16px;margin-bottom:10px}a{color:var(--ac)}.src{font-size:11px;color:var(--mu);margin-top:8px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#0a1830f2;border-top:1px solid var(--line);z-index:2000}
+nav button{flex:1;max-width:300px;padding:11px;border-color:transparent;background:none;color:var(--mu)}nav button.on{background:var(--glass);color:var(--tx);font-weight:700}
+#msg{text-align:center;color:var(--mu);font-size:13px;min-height:18px;margin-top:8px}
+.leaflet-control-attribution{font-size:9px!important}
+</style>
+</head>
+<body>
+<header>
+<div class="search"><input type="search" id="q" placeholder="Rechercher une ville" autocomplete="off" aria-label="Rechercher une ville"><button id="gps" aria-label="Me localiser">📍</button></div>
+<div id="sugg" hidden></div>
+</header>
+<main>
+<div id="msg"></div>
+<section class="hero" id="hero"></section>
+
+<section id="tab-fr">
+<div class="card"><h2>La France sur 15 jours</h2><div class="scroll" id="days"></div><div id="france" style="margin-top:10px"></div><div class="src">Touchez une ville pour voir son détail. Au-delà de 7 jours, la prévision n'est qu'une tendance.</div></div>
+<div class="card"><h2 id="t15">15 jours</h2><div id="list"></div></div>
+</section>
+
+<section id="tab-h" hidden>
+<div class="card"><h2>Pluie autour de vous</h2><div id="verdict">Chargement du radar…</div><div id="rmap"></div>
+<div class="bar"><button id="play" aria-label="Lecture">▶</button><input type="range" id="t" min="0" max="0" value="0" aria-label="Instant"><span id="lab"></span></div>
+<div class="src">Radar : <a href="https://www.rainviewer.com">RainViewer</a> · « Estimation » : déplacement des pluies prolongé sur 2 h, sans naissance ni disparition d'averses.</div></div>
+<div class="card"><h2>Heure par heure · 5 modèles</h2><div id="hours"></div>
+<div class="src">Pastille : modèles d'accord (vert), écart moyen (orange), incertain (rouge). 📡 : radar pris en compte. Touchez une heure pour comparer.</div></div>
+</section>
+<div class="src" style="text-align:center">Prévisions : <a href="https://open-meteo.com">Open-Meteo</a></div>
+</main>
+<nav><button id="b-fr" class="on">🗺️ France · 15 jours</button><button id="b-h">🌧️ Heure par heure</button></nav>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const num=v=>v.filter(x=>x!=null);
+const median=v=>{const s=num(v).sort((a,b)=>a-b),n=s.length;return n?(s[(n-1)>>1]+s[n>>1])/2:null};
+const spread=v=>{const s=num(v);return s.length?Math.max(...s)-Math.min(...s):0};
+const fmt=(x,d=0)=>x==null?"–":x.toFixed(d).replace(".",",");
+const date=(d,o)=>new Date(d+"T12:00").toLocaleDateString("fr-FR",o);
+async function getJSON(url){const r=await fetch(url);if(!r.ok)throw new Error("erreur "+r.status);return r.json()}
+const API="https://api.open-meteo.com/v1/forecast?timezone=auto";
+
+/* icônes */
+const CLOUD=(y,f="#dbe7fb")=>`<path transform="translate(0 ${y})" fill="${f}" d="M17 46a11 11 0 0 1-1-22 16 16 0 0 1 30-4 13 13 0 0 1 3 26z"/>`;
+const SUN=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#ffc83d"/><circle cx="${x}" cy="${y}" r="${r+6}" fill="none" stroke="#ffc83d" stroke-width="3" stroke-dasharray="3 ${(r+6)*.785-3}" stroke-linecap="round"/>`;
+const DROPS=c=>`<path stroke="${c}" stroke-width="4" stroke-linecap="round" d="M22 49l-3 8M33 49l-3 8M44 49l-3 8"/>`;
+function kind(c){if(c==null)return["cloud","Indisponible"];if(c>=95)return["storm","Orages"];if(c>=85)return["snow","Averses de neige"];if(c>=80)return["shower","Averses"];if(c>=71&&c<=77)return["snow","Neige"];if(c>=61)return["rain","Pluie"];if(c>=51)return["rain","Bruine"];if(c>=45)return["fog","Brouillard"];if(c===3)return["cloud","Couvert"];if(c>=1)return["part","Éclaircies"];return["sun","Ensoleillé"]}
+function icon(c){const k=kind(c)[0];const body={sun:SUN(32,32,13),part:SUN(40,22,10)+CLOUD(6),cloud:CLOUD(-6,"#8fa6cc")+CLOUD(4),rain:CLOUD(-5)+DROPS("#5cc8ff"),shower:SUN(42,19,9)+CLOUD(-3)+DROPS("#5cc8ff"),snow:CLOUD(-5)+`<g fill="#fff"><circle cx="21" cy="52" r="3"/><circle cx="33" cy="57" r="3"/><circle cx="45" cy="52" r="3"/></g>`,storm:CLOUD(-5,"#8fa6cc")+`<path fill="#ffc83d" d="M34 36l-11 16h8l-4 11 15-18h-9l5-9z"/>`,fog:CLOUD(-8)+`<path stroke="#a9bbdb" stroke-width="4" stroke-linecap="round" d="M14 46h36M20 55h28"/>`}[k];return `<svg viewBox="0 0 64 64" role="img" aria-label="${kind(c)[1]}">${body}</svg>`}
+const SKY={sun:"#1f6fc4",part:"#2562a8",cloud:"#3d5578",rain:"#2b4468",shower:"#2f4f7c",snow:"#56749c",storm:"#38325e",fog:"#566580"};
+
+/* lieu */
+let place=null, seq=0;
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+async function setPlace(p){
+  place=p;const id=++seq;store("lieu",p);$("q").value="";$("sugg").hidden=true;$("msg").textContent="Chargement…";
+  stopPlay();radar=null;model=null;$("hours").innerHTML="";$("verdict").textContent="Chargement du radar…";$("lab").textContent="";if(layer){layer.remove();layer=null}
+  const at=`&latitude=${p.lat}&longitude=${p.lon}`;
+  try{
+    const d=await getJSON(API+at+"&forecast_days=15&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max,sunrise,sunset");
+    if(id!==seq)return;renderHero(d);renderList(d);$("msg").textContent="";
+  }catch(e){if(id===seq){$("msg").textContent="Impossible de charger la météo ("+e.message+").";$("hero").innerHTML="";$("list").innerHTML=""}}
+  rview();
+  getJSON(API+at+`&forecast_days=3&hourly=${VARS}&models=${Object.keys(MODELS)}`).then(d=>{if(id===seq){model=d;renderHours()}}).catch(()=>{if(id===seq)$("hours").textContent="Prévision horaire indisponible."});
+  loadRadar(p,id).catch(()=>{if(id===seq)$("verdict").textContent="Radar indisponible pour le moment."});
+}
+function renderHero(d){
+  const c=d.current,k=kind(c.weather_code);document.body.style.setProperty("--sky1",SKY[k[0]]);
+  $("hero").innerHTML=`<h1>${esc(place.name)}</h1><div class="now">${icon(c.weather_code)}<b>${fmt(c.temperature_2m)}°</b></div><div>${k[1]} · <span class="mu">ressenti ${fmt(c.apparent_temperature)}°</span></div>
+  <div class="chips"><span>💨 ${fmt(c.wind_speed_10m)} km/h</span><span>💧 ${fmt(c.relative_humidity_2m)} %</span><span>🌅 ${d.daily.sunrise[0].slice(11)}</span><span>🌇 ${d.daily.sunset[0].slice(11)}</span></div>`;
+}
+function renderList(d){
+  const x=d.daily,min=Math.min(...num(x.temperature_2m_min)),max=Math.max(...num(x.temperature_2m_max)),w=max-min||1;
+  $("t15").textContent="15 jours · "+place.name;
+  $("list").innerHTML=x.time.map((t,i)=>`<details class="day"><summary><b>${i?date(t,{weekday:"short",day:"numeric"}):"Auj."}</b>${icon(x.weather_code[i])}<span class="pp">${x.precipitation_probability_max[i]>=20?fmt(x.precipitation_probability_max[i])+" %":""}</span><span class="lo">${fmt(x.temperature_2m_min[i])}°</span>
+  <span class="range"><i style="left:${100*(x.temperature_2m_min[i]-min)/w}%;right:${100*(max-x.temperature_2m_max[i])/w}%"></i></span><span>${fmt(x.temperature_2m_max[i])}°</span></summary>
+  <div class="more"><span>${kind(x.weather_code[i])[1]}</span><span>· pluie ${fmt(x.precipitation_sum[i],1)} mm</span><span>· rafales ${fmt(x.wind_gusts_10m_max[i])} km/h</span></div></details>`).join("");
+}
+function locate(){
+  const fail=()=>{$("msg").textContent="Position indisponible : recherchez votre ville.";if(!place)setPlace({name:"Bordeaux",lat:44.84,lon:-0.58})};
+  if(!navigator.geolocation)return fail();
+  $("msg").textContent="Localisation…";
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const lat=+pos.coords.latitude.toFixed(4),lon=+pos.coords.longitude.toFixed(4);let name="Ma position";
+    try{const c=await getJSON(`https://geo.api.gouv.fr/communes?lat=${lat}&lon=${lon}&fields=nom`);if(c[0])name=c[0].nom}catch(e){}
+    setPlace({name,lat,lon,gps:true});
+  },fail,{timeout:10000,maximumAge:300000});
+}
+$("gps").onclick=locate;
+let typing;
+$("q").oninput=()=>{clearTimeout(typing);const v=$("q").value.trim();if(v.length<2){$("sugg").hidden=true;return}
+  typing=setTimeout(async()=>{try{const r=(await getJSON("https://geocoding-api.open-meteo.com/v1/search?count=6&language=fr&name="+encodeURIComponent(v))).results||[];
+    if($("q").value.trim()!==v)return;$("sugg").hidden=false;
+    $("sugg").innerHTML=r.map((p,i)=>`<button data-i="${i}">${esc(p.name)} <span class="mu">${esc([p.admin2||p.admin1,p.country_code].filter(Boolean).join(", "))}</span></button>`).join("")||"<button>Aucune ville trouvée</button>";
+    [...$("sugg").querySelectorAll("[data-i]")].forEach(b=>b.onclick=()=>{const p=r[b.dataset.i];setPlace({name:p.name,lat:p.latitude,lon:p.longitude})});
+  }catch(e){$("msg").textContent="Recherche indisponible."}},300)};
+$("q").onkeydown=e=>{if(e.key==="Enter")$("sugg").querySelector("[data-i]")?.click()};
+
+/* carte de France */
+const CITIES=[["Lille",50.63,3.06],["Paris",48.86,2.35],["Strasbourg",48.58,7.75],["Brest",48.39,-4.49],["Nantes",47.22,-1.55],["Dijon",47.32,5.04],["Bordeaux",44.84,-.58],["Clermont-Ferrand",45.78,3.09],["Lyon",45.76,4.84],["Toulouse",43.6,1.44],["Marseille",43.3,5.37],["Nice",43.7,7.27],["Ajaccio",41.93,8.74]];
+let fr=null,frData=null,pins=null,day=0;
+async function initFrance(){
+  try{
+    fr=L.map("france",{zoomSnap:.25,zoomControl:false,scrollWheelZoom:false}).fitBounds([[41.6,-4.6],[50.9,8.8]],{padding:[30,20]});
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap, © CARTO"}).addTo(fr);pins=L.layerGroup().addTo(fr);
+    const d=await getJSON(API+`&latitude=${CITIES.map(c=>c[1])}&longitude=${CITIES.map(c=>c[2])}&forecast_days=15&daily=weather_code,temperature_2m_max,temperature_2m_min`);
+    frData=d.map(x=>x.daily);
+    $("days").innerHTML=frData[0].time.map((t,i)=>`<button class="chip" data-d="${i}"><small>${i?date(t,{weekday:"short"}):"Auj."}</small>${date(t,{day:"numeric"})}</button>`).join("");
+    [...$("days").children].forEach(b=>b.onclick=()=>showDay(+b.dataset.d));showDay(0);
+  }catch(e){$("days").textContent="Carte de France indisponible."}
+}
+function showDay(i){
+  day=i;[...$("days").children].forEach((b,j)=>b.classList.toggle("on",j===i));pins.clearLayers();
+  CITIES.forEach(([name,lat,lon],j)=>{const d=frData[j];
+    L.marker([lat,lon],{title:name,icon:L.divIcon({className:"pin",iconSize:[60,44],html:icon(d.weather_code[i])+`<span>${fmt(d.temperature_2m_max[i])}° <span style="color:#a9d8ff">${fmt(d.temperature_2m_min[i])}°</span></span>`})}).on("click",()=>{setPlace({name,lat,lon});scrollTo({top:0,behavior:"smooth"})}).addTo(pins)});
+}
+
+/* heure par heure */
+const MODELS={meteofrance_seamless:"Météo-France",ecmwf_ifs025:"ECMWF",gfs_seamless:"GFS",icon_seamless:"ICON",ukmo_seamless:"UKMO"};
+const VARS=["temperature_2m","precipitation","wind_speed_10m","wind_gusts_10m","weather_code"];
+let model=null;
+function vote(v){const n={};num(v).forEach(c=>{const i=kind(c)[0];n[i]=n[i]||{k:0,c};n[i].k++;n[i].c=Math.max(n[i].c,c)});const b=Object.values(n).sort((a,b)=>b.k-a.k||b.c-a.c)[0];return b?b.c:null}
+function renderHours(){
+  if(!model)return;const h=model.hourly,off=model.utc_offset_seconds,iso=t=>new Date((t+off)*1000).toISOString().slice(0,13),now=iso(Date.now()/1000);
+  const open=new Set([...$("hours").querySelectorAll("details[open]")].map(e=>e.dataset.t));
+  let cur="",html="",count=0;
+  for(let i=0;i<h.time.length&&count<48;i++){
+    const time=h.time[i];if(time.slice(0,13)<now)continue;
+    const m=Object.keys(MODELS).map(k=>Object.fromEntries(VARS.map(v=>[v,h[v+"_"+k]?.[v==="precipitation"?i+1:i]??null])));
+    const col=v=>m.map(x=>x[v]),temps=col("temperature_2m");if(!num(temps).length)continue;count++;
+    const d=time.slice(0,10);if(d!==cur){cur=d;html+=`<h2 style="margin-top:12px">${date(d,{weekday:"long",day:"numeric",month:"long"})}</h2>`}
+    const rain=num(col("precipitation")),wet=rain.filter(x=>x>=.1).length,split=wet>0&&wet<rain.length;
+    let risk=rain.length?100*wet/rain.length:null,src="";
+    if(radar){const f=radar.fc.filter(x=>iso(x.time)===time.slice(0,13));if(f.length&&risk!=null){const w=f[0].min<=60?.7:.4;risk=(1-w)*risk+w*(f.some(x=>x.wet)?100:0);src="📡 "}}
+    const dt=spread(temps),dw=spread(col("wind_speed_10m"));
+    const level=num(temps).length<2?"mid":(dt>4||dw>20||(split&&spread(rain)>=1))?"ko":(dt>2||dw>10||split)?"mid":"ok";
+    html+=`<details class="hour" data-t="${time}" ${open.has(time)?"open":""}><summary><span>${time.slice(11,13)} h</span>${icon(vote(col("weather_code")))}<b>${fmt(median(temps))}°</b><span>${fmt(median(rain),1)} mm<small>${src}risque ${fmt(risk)} %</small></span><span>${fmt(median(col("wind_speed_10m")))} km/h<small>raf. ${fmt(median(col("wind_gusts_10m")))}</small></span><span class="dot ${level}"></span></summary>
+    <table><tr><th>Modèle</th><th>°C</th><th>Pluie</th><th>Vent</th><th>Raf.</th></tr>${Object.values(MODELS).map((n,j)=>`<tr><td>${n}</td><td>${fmt(m[j].temperature_2m,1)}</td><td>${fmt(m[j].precipitation,1)}</td><td>${fmt(m[j].wind_speed_10m)}</td><td>${fmt(m[j].wind_gusts_10m)}</td></tr>`).join("")}</table></details>`;
+  }
+  $("hours").innerHTML=html;
+}
+
+/* radar : image 512 px (échelle zoom 7) centrée sur le lieu, assemblée à partir des tuiles */
+const SIZE=512,G=128;
+let radar=null,rm=null,layer=null,dot=null,timer=null;
+const img=src=>new Promise((ok,ko)=>{const i=new Image();i.crossOrigin="anonymous";i.onload=()=>ok(i);i.onerror=()=>ko(new Error("image"));i.src=src});
+function rview(){
+  if($("tab-h").hidden||!place)return;
+  if(!rm){rm=L.map("rmap",{zoomControl:false,maxZoom:11,minZoom:5});
+    const esri="https://server.arcgisonline.com/ArcGIS/rest/services/";
+    L.tileLayer(esri+"World_Imagery/MapServer/tile/{z}/{y}/{x}",{attribution:"Esri, Maxar"}).addTo(rm);
+    L.tileLayer(esri+"Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{pane:"shadowPane"}).addTo(rm);
+    dot=L.circleMarker([0,0],{radius:7,color:"#fff",weight:3,fillColor:"#1e90ff",fillOpacity:1}).addTo(rm)}
+  rm.invalidateSize();rm.setView([place.lat,place.lon],8);dot.setLatLng([place.lat,place.lon]);
+  if(radar)draw(+$("t").value);
+}
+function grid(px){const g=new Float32Array(G*G),k=SIZE/G;for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){const o=(y*SIZE+x)*4,a=px[o+3];if(a>100)g[(y/k|0)*G+(x/k|0)]+=(a/255)*(1.5-(px[o]+px[o+1]+px[o+2])/765)/(k*k)}return g}
+function motion(frames){
+  const R=15,pairs=[];for(let i=0;i+3<frames.length;i++)pairs.push([frames[i],frames[i+3]]);
+  if(!pairs.length||frames.at(-1).g.filter(v=>v>.05).length<50)return null;
+  const E=[];let best=[Infinity,0,0];
+  for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){let e=0;
+    for(const [a,b] of pairs)for(let y=R;y<G-R;y++)for(let x=R;x<G-R;x++){const d=b.g[y*G+x]-a.g[(y-dy)*G+x-dx];e+=d*d}
+    E[(dy+R)*31+dx+R]=e;if(e<best[0])best=[e,dx,dy]}
+  const [e,dx,dy]=best,dt=pairs.reduce((n,[a,b])=>n+b.time-a.time,0)/pairs.length,k=SIZE/G/dt;
+  if(Math.abs(dx)===R||Math.abs(dy)===R)return null;
+  const sub=s=>{const l=E[(dy+R)*31+dx+R-s],r=E[(dy+R)*31+dx+R+s],q=l-2*e+r;return q>0?(l-r)/(2*q):0};
+  return{x:(dx+sub(1))*k,y:(dy+sub(31))*k};
+}
+function sample(px,dx,dy){let wet=0,heavy=0;for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){const X=Math.round(256-dx)+x,Y=Math.round(256-dy)+y;if(X<0||Y<0||X>=SIZE||Y>=SIZE)return null;const o=(Y*SIZE+X)*4;if(px[o+3]>100){wet++;if(px[o]>px[o+2]+40)heavy++}}return{wet:wet>=4,heavy:heavy>=4}}
+async function loadRadar(p,id){
+  const maps=await getJSON("https://api.rainviewer.com/public/weather-maps.json");
+  const n=256*128,s=Math.sin(p.lat*Math.PI/180);
+  const left=Math.round((p.lon+180)/360*n-256),top=Math.round((.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n-256);
+  const frames=await Promise.all(maps.radar.past.map(async f=>{
+    const c=document.createElement("canvas");c.width=c.height=SIZE;const x=c.getContext("2d",{willReadFrequently:true}),jobs=[];
+    for(let tx=Math.floor(left/512);tx*512<left+SIZE;tx++)for(let ty=Math.floor(top/512);ty*512<top+SIZE;ty++)
+      jobs.push(img(`${maps.host}${f.path}/512/6/${tx}/${ty}/2/1_0.png`).then(i=>x.drawImage(i,tx*512-left,ty*512-top,512,512)));
+    await Promise.all(jobs);const px=x.getImageData(0,0,SIZE,SIZE).data;
+    return{time:f.time,url:c.toDataURL(),px,g:grid(px)}}));
+  if(id!==seq)return;
+  const v=motion(frames),end=frames.at(-1),now=sample(end.px,0,0),fc=[];
+  if(v)for(let min=15;min<=120;min+=15){const q=sample(end.px,v.x*min*60,v.y*min*60);if(!q)break;fc.push({min,time:end.time+min*60,...q})}
+  radar={frames,fc,v,left,top};$("t").max=frames.length+fc.length-1;draw(frames.length-1);
+  const at=t=>new Date(t*1000).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}),change=fc.find(x=>x.wet!==now.wet);
+  $("verdict").textContent=!v?(now.wet?"🌧️ Il pleut sur place.":"Pas de pluie sur place.")+" Déplacement non mesurable.":
+    now.wet?(change?"🌦️ Pluie en cours, accalmie vers "+at(change.time):"🌧️ Pluie en cours, sans accalmie estimée"):
+    change?"☔ Pluie"+(change.heavy?" forte":"")+" estimée vers "+at(change.time):"🌤️ Pas de pluie estimée d'ici "+at(fc.at(-1)?.time??end.time);
+  renderHours();
+}
+function draw(i){
+  if(!radar)return;const n=radar.frames.length,past=i<n,f=past?radar.frames[i]:radar.frames[n-1],q=past?null:radar.fc[i-n],dt=past?0:q.min*60;
+  $("t").value=i;const time=past?f.time:q.time;
+  $("lab").innerHTML=new Date(time*1000).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+`<small>${past?"radar observé":"estimation"}</small>`;
+  if(!rm)return;const x=radar.left+(past?0:radar.v.x*dt),y=radar.top+(past?0:radar.v.y*dt);
+  const b=L.latLngBounds(rm.unproject([x,y],7),rm.unproject([x+SIZE,y+SIZE],7));
+  if(!layer)layer=L.imageOverlay(f.url,b,{opacity:.8}).addTo(rm);else{layer.setUrl(f.url);layer.setBounds(b)}
+}
+function stopPlay(){clearInterval(timer);timer=null;$("play").textContent="▶"}
+$("play").onclick=()=>{if(timer)return stopPlay();if(!radar)return;$("play").textContent="⏸";timer=setInterval(()=>draw((+$("t").value+1)%(+$("t").max+1)),500)};
+$("t").oninput=e=>{stopPlay();draw(+e.target.value)};
+
+function tab(h){$("tab-h").hidden=!h;$("tab-fr").hidden=h;$("b-h").classList.toggle("on",h);$("b-fr").classList.toggle("on",!h);scrollTo(0,0);if(h)rview();else{stopPlay();fr?.invalidateSize()}}
+$("b-h").onclick=()=>tab(true);$("b-fr").onclick=()=>tab(false);
+
+initFrance();
+const saved=store("lieu");if(saved&&!saved.gps)setPlace(saved);else locate();
+</script>
+</body>
+</html>
