@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Cache-Control" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0b1d3a">
+<title>Ciel — nuages sur 15 jours</title><link rel="icon" href="icone-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1d3a;color:#fff;font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif}
+#map{position:fixed;inset:0;background:#0b1d3a}#map .leaflet-tile-pane{filter:brightness(.5) saturate(.7)}
+button{font:inherit;color:inherit;background:#0b1d3acc;border:1px solid #ffffff26;border-radius:12px;cursor:pointer}
+.top{position:fixed;z-index:1000;left:0;right:0;top:0;padding:calc(8px + env(safe-area-inset-top)) 10px 0;pointer-events:none}.top>*{pointer-events:auto}
+.search{display:flex;gap:8px;position:relative}
+input[type=search]{flex:1;min-width:0;font:inherit;color:#fff;background:#0b1d3acc;border:1px solid #ffffff26;border-radius:12px;padding:10px 14px;outline:none}input::placeholder{color:#a9bbdb}
+#gps,#back{width:46px;font-size:18px;display:grid;place-items:center;text-decoration:none;color:#fff;background:#0b1d3acc;border:1px solid #ffffff26;border-radius:12px}
+#sugg{position:absolute;left:0;right:0;top:110%;background:#13294f;border-radius:14px;overflow:hidden;box-shadow:0 12px 30px #0008}
+#sugg button{display:block;width:100%;text-align:left;border:0;border-radius:0;padding:12px 14px;background:none;border-bottom:1px solid #ffffff1f}
+.mu{color:#a9bbdb}#msg{font-size:12px;text-align:center;color:#fbbf24;text-shadow:0 1px 3px #000}
+#when{margin:10px auto 0;width:max-content;max-width:100%;background:#0b1d3add;padding:6px 16px;border-radius:999px;font-weight:700;font-size:16px;pointer-events:none}#when::first-letter{text-transform:uppercase}
+.bottom{position:fixed;z-index:1000;left:0;right:0;bottom:0;padding:30px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#0b1d3af2 40%)}
+.legend{display:flex;justify-content:center;align-items:center;gap:0;font:700 10px system-ui;color:#06203d;margin-bottom:10px}.legend span{padding:2px 7px}.legend em{font-style:normal;color:#a9bbdb;margin-left:6px}
+.bar{display:flex;gap:10px;align-items:center}#play{width:48px;height:42px;flex:none}
+.track{flex:1;min-width:0;position:relative}#t{width:100%;margin:0;accent-color:#5cc8ff}
+.ticks{position:relative;height:14px;font-size:10px;color:#a9bbdb}.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}.ticks span:first-child{transform:none}
+.city b{display:inline-block;padding:2px 6px;border-radius:8px;font:700 12px system-ui;color:#06203d;box-shadow:0 1px 4px #000a;white-space:nowrap}
+.city{display:flex;justify-content:center;align-items:center}
+.me{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font:700 12px system-ui;text-shadow:0 1px 3px #000,0 0 6px #000;white-space:nowrap}
+.me b{padding:3px 9px;border-radius:9px;color:#06203d;font-size:15px;text-shadow:none;box-shadow:0 2px 8px #000a}.me i{width:14px;height:14px;border-radius:50%;background:#1e90ff;border:3px solid #fff;box-shadow:0 0 0 5px #1e90ff55;margin-top:3px}
+.leaflet-control-attribution{font-size:9px!important}.leaflet-bottom{bottom:110px}
+</style></head><body>
+<div id="map"></div>
+<div class="top"><div class="search"><a id="back" href="./" aria-label="Retour à l'appli">←</a><input type="search" id="q" placeholder="Rechercher une ville" autocomplete="off" aria-label="Rechercher une ville"><button id="gps" aria-label="Me localiser">📍</button><div id="sugg" hidden></div></div>
+<div id="msg"></div><div id="when">Chargement des prévisions…</div></div>
+<div class="bottom"><div class="legend" id="leg"></div>
+<div class="bar"><button id="play" aria-label="Lecture">▶</button><div class="track"><input type="range" id="t" min="0" max="0" value="0" aria-label="Avancer dans le temps"><div class="ticks" id="ticks"></div></div></div></div>
+<script src="villes.js?v=12"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const fmt=(x,d=0)=>x==null||isNaN(x)?"–":x.toFixed(d).replace(".",",");
+const date=(d,o)=>new Date(d+"T12:00").toLocaleDateString("fr-FR",o);
+async function getJSON(url){const r=await fetch(url);if(!r.ok)throw new Error("erreur "+r.status);return r.json()}
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+const parisNow=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"}).format(new Date()).replace(" ","T");
+
+/* données : une grille tous les 1° sur la France, moyenne des 5 modèles ; heure par heure sur 3 jours, puis jour par jour */
+const KEYS=["meteofrance_seamless","ecmwf_ifs025","gfs_seamless","icon_seamless","ukmo_seamless"];
+const LATS=Array.from({length:12},(_,i)=>41+i),LONS=Array.from({length:16},(_,i)=>-5+i),POINTS=LATS.flatMap(a=>LONS.map(o=>[a,o]));
+const mean=v=>{const s=v.filter(x=>x!=null);return s.length?s.reduce((a,b)=>a+b,0)/s.length:null};
+const avgM=(o,n,i)=>mean(KEYS.map(k=>o[n+"_"+k]?.[i]??null));
+const HT=[.1,1,3,5,20],DT=[1,5,15,30,60];
+function level(v,T){if(v==null||v<=0)return 0;if(v<T[0])return v/T[0];for(let j=0;j<T.length-1;j++)if(v<T[j+1])return j+1+(v-T[j])/(T[j+1]-T[j]);return T.length}
+const arr=v=>Float32Array.from(v,x=>x==null?NaN:x);
+let steps=[],split=0;
+async function load(){
+  const saved=store("ciel1");
+  if(saved&&Date.now()-saved.at<36e5)return unpack(saved);
+  const at=`https://api.open-meteo.com/v1/forecast?timezone=Europe%2FParis&latitude=${POINTS.map(p=>p[0])}&longitude=${POINTS.map(p=>p[1])}&models=${KEYS}`;
+  const [H,D]=await Promise.all([getJSON(at+"&forecast_days=3&hourly=cloud_cover,precipitation,temperature_2m"),getJSON(at+"&forecast_days=15&daily=cloud_cover_mean,precipitation_sum,temperature_2m_max")]);
+  const now=parisNow().slice(0,13),hours=H[0].hourly.time,out=[],r1=x=>x==null?null:Math.round(x*10)/10;
+  hours.forEach((t,i)=>{if(t.slice(0,13)<now)return;
+    out.push({label:date(t.slice(0,10),{weekday:"long",day:"numeric"})+" · "+t.slice(11,13)+" h",day:t.slice(0,10),
+      c:H.map(x=>r1(avgM(x.hourly,"cloud_cover",i))),r:H.map(x=>r1(level(avgM(x.hourly,"precipitation",i),HT))),t:H.map(x=>r1(avgM(x.hourly,"temperature_2m",i)))})});
+  const last=hours.at(-1).slice(0,10);
+  D[0].daily.time.forEach((d,i)=>{if(d<=last)return;
+    out.push({label:date(d,{weekday:"long",day:"numeric",month:"long"}),day:d,daily:true,
+      c:D.map(x=>r1(avgM(x.daily,"cloud_cover_mean",i))),r:D.map(x=>r1(level(avgM(x.daily,"precipitation_sum",i),DT))),t:D.map(x=>r1(avgM(x.daily,"temperature_2m_max",i)))})});
+  const pack={at:Date.now(),steps:out};store("ciel1",pack);unpack(pack);
+}
+function unpack(p){steps=p.steps.map(s=>({...s,c:arr(s.c),r:arr(s.r),t:arr(s.t)}));split=steps.findIndex(s=>s.daily);if(split<0)split=steps.length}
+
+/* texture de nuages : bruit fractal répétable */
+const N=128,NZ=new Float32Array(N*N);
+(()=>{let amp=1,tot=0;for(const s of [4,8,16,32,64]){const g=Float32Array.from({length:s*s},Math.random),f=N/s,sm=t=>t*t*(3-2*t),at=(x,y)=>g[(y%s)*s+(x%s)];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const gx=x/f,gy=y/f,x0=gx|0,y0=gy|0,U=sm(gx-x0),V=sm(gy-y0);NZ[y*N+x]+=amp*(at(x0,y0)*(1-U)*(1-V)+at(x0+1,y0)*U*(1-V)+at(x0,y0+1)*(1-U)*V+at(x0+1,y0+1)*U*V)}
+  tot+=amp;amp*=.55}for(let i=0;i<N*N;i++)NZ[i]/=tot})();
+
+/* rendu sur un canvas posé sur la carte (projection Mercator, de 41° à 52° N et de 5° O à 10° E) */
+const W=300,H=300,merc=a=>Math.log(Math.tan(Math.PI/4+a*Math.PI/360)),TOP=merc(52),BOT=merc(41);
+const ROWS=Array.from({length:H},(_,y)=>(2*Math.atan(Math.exp(TOP-(TOP-BOT)*(y+.5)/H))-Math.PI/2)*180/Math.PI-41);
+const cv=document.createElement("canvas");cv.width=W;cv.height=H;const ctx=cv.getContext("2d"),img=ctx.createImageData(W,H);
+const RAIN=[[175,215,255],[60,135,250],[30,170,90],[240,220,40],[235,60,40]];
+const C=new Float32Array(192),R=new Float32Array(192),T=new Float32Array(192);
+function mixAt(pos){
+  const i=Math.min(Math.floor(pos),steps.length-1),k=pos-i,a=steps[i],b=steps[Math.min(i+1,steps.length-1)];
+  for(let p=0;p<192;p++){const m=(x,y)=>isNaN(x)?y:isNaN(y)?x:x+(y-x)*k;C[p]=m(a.c[p],b.c[p])||0;R[p]=m(a.r[p],b.r[p])||0;T[p]=m(a.t[p],b.t[p])}
+}
+function render(pos){
+  const d=img.data,drift=pos*2.5;
+  for(let py=0;py<H;py++){const fy=Math.max(0,Math.min(10.999,ROWS[py])),j=fy|0,v=fy-j,ny=((py*.8+drift*.3)|0)&127;
+    for(let px=0;px<W;px++){const fx=(px+.5)/W*15,i=Math.min(14,fx|0),u=fx-i,p=j*16+i,w00=(1-u)*(1-v),w10=u*(1-v),w01=(1-u)*v,w11=u*v;
+      const c=C[p]*w00+C[p+1]*w10+C[p+16]*w01+C[p+17]*w11,r=R[p]*w00+R[p+1]*w10+R[p+16]*w01+R[p+17]*w11;
+      const n=NZ[ny*N+(((px*.8+drift)|0)&127)]-.5,edge=Math.min(1,fx/.7,(15-fx)/.7,fy/.5,(11-fy)/.5),o=(py*W+px)*4;
+      const rl=r>.05?r+n*1.4:0;
+      if(rl>.6){const q=Math.min(4,Math.max(0,rl-.6)),z=q|0,f=q-z,A=RAIN[z],B=RAIN[Math.min(4,z+1)];
+        d[o]=A[0]+(B[0]-A[0])*f;d[o+1]=A[1]+(B[1]-A[1])*f;d[o+2]=A[2]+(B[2]-A[2])*f;d[o+3]=200*edge;continue}
+      const ca=Math.max(0,Math.min(1,(c/100)*1.3-.35+n*1.1)),g=250-c*.55;
+      d[o]=g;d[o+1]=g;d[o+2]=g+5;d[o+3]=ca*215*edge}}
+  ctx.putImageData(img,0,0);
+}
+const tcol=t=>{if(t==null||isNaN(t))return"#cbd5e1";const S=[[-5,[167,139,250]],[0,[125,170,250]],[7,[125,211,252]],[13,[134,239,172]],[19,[253,224,71]],[26,[253,186,116]],[33,[248,113,113]]];
+  let i=0;while(i<S.length-2&&t>S[i+1][0])i++;const [a,x]=S[i],[b,y]=S[i+1],k=Math.max(0,Math.min(1,(t-a)/(b-a)));return`rgb(${x.map((c,j)=>Math.round(c+(y[j]-c)*k))})`};
+function tempAt(lat,lon){const fy=lat-41,fx=lon+5;if(fy<0||fy>11||fx<0||fx>15)return null;const j=Math.min(10,fy|0),i=Math.min(14,fx|0),u=fx-i,v=fy-j,p=j*16+i;
+  const q=[T[p],T[p+1],T[p+16],T[p+17]];if(q.some(isNaN))return null;return q[0]*(1-u)*(1-v)+q[1]*u*(1-v)+q[2]*(1-u)*v+q[3]*u*v}
+
+/* carte */
+const CanvasOverlay=L.ImageOverlay.extend({_initImage(){const el=this._image=this._url;L.DomUtil.addClass(el,"leaflet-image-layer");if(this._zoomAnimated)L.DomUtil.addClass(el,"leaflet-zoom-animated");el.onselectstart=L.Util.falseFn;el.onmousemove=L.Util.falseFn}});
+const map=L.map("map",{zoomControl:false,zoomSnap:.25,minZoom:4,maxZoom:9}).fitBounds([[42.3,-4.8],[51.1,8.3]]);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{attribution:"Esri, Maxar · prévisions Open-Meteo (moyenne de 5 modèles)"}).addTo(map);
+new CanvasOverlay(cv,[[41,-5],[52,10]],{opacity:1}).addTo(map);
+const group=L.layerGroup().addTo(map);let marks=[],meMark=null,place=null,seq=0;
+function pickCities(){
+  group.clearLayers();marks=[];meMark=null;const size=map.getSize(),w=44,h=22,taken=[];
+  if(place){const q=map.latLngToContainerPoint([place.lat,place.lon]);taken.push({x:q.x,y:q.y-20,w:130,h:60});
+    meMark=L.marker([place.lat,place.lon],{zIndexOffset:1000,interactive:false,icon:L.divIcon({className:"me",iconSize:[140,60],iconAnchor:[70,53],html:`<span>${esc(place.name)}</span><b></b><i></i>`})}).addTo(group)}
+  for(const c of VILLES){if(c[1]<41.4||c[1]>51.6||c[2]<-4.7||c[2]>9.7)continue;const q=map.latLngToContainerPoint([c[1],c[2]]);
+    if(q.x<24||q.y<110||q.x>size.x-24||q.y>size.y-120)continue;
+    if(taken.some(o=>Math.abs(o.x-q.x)<(o.w+w)/2&&Math.abs(o.y-q.y)<(o.h+h)/2))continue;taken.push({x:q.x,y:q.y,w,h});
+    marks.push({c,m:L.marker([c[1],c[2]],{title:c[0],icon:L.divIcon({className:"city",iconSize:[w,h],html:"<b></b>"})}).on("click",()=>setPlace({name:c[0],lat:c[1],lon:c[2]})).addTo(group)})}
+  temps();
+}
+function temps(){
+  if(!steps.length)return;
+  for(const o of marks){const b=o.m.getElement()?.firstChild,t=tempAt(o.c[1],o.c[2]);if(b){b.textContent=fmt(t)+"°";b.style.background=tcol(t)}}
+  const b=meMark?.getElement()?.querySelector("b");if(b){const t=tempAt(place.lat,place.lon);b.textContent=fmt(t)+"°";b.style.background=tcol(t)}
+}
+map.on("moveend",pickCities);
+map.on("click",async e=>{const p={name:"Point choisi",lat:+e.latlng.lat.toFixed(4),lon:+e.latlng.lng.toFixed(4)};
+  try{const c=await getJSON(`https://geo.api.gouv.fr/communes?lat=${p.lat}&lon=${p.lon}&fields=nom`);if(c[0])p.name=c[0].nom}catch(err){}setPlace(p)});
+function setPlace(p){place=p;seq++;store("lieu",p);$("q").value=p.name;$("q").blur();$("sugg").hidden=true;$("msg").textContent="";
+  if(!map.getBounds().pad(-.15).contains([p.lat,p.lon]))map.setView([p.lat,p.lon],Math.max(map.getZoom(),6));else pickCities()}
+$("q").onfocus=()=>$("q").select();
+
+/* temps : curseur, lecture */
+let pos=0,timer=null,last=0;
+/* le curseur donne 4 fois plus de place à chaque jour qu'à chaque heure */
+const toU=p=>p<=split-1?p:(split-1)+(p-(split-1))*4, fromU=u=>u<=split-1?u:(split-1)+(u-(split-1))/4;
+function frame(p){
+  pos=Math.max(0,Math.min(steps.length-1,p));mixAt(pos);render(pos);temps();
+  const s=steps[Math.round(pos)];$("when").textContent=s.label;$("t").value=Math.round(toU(pos)*10);
+  $("leg").innerHTML=`<span style="background:#e6e9ef">Nuages</span>`+RAIN.map((c,i)=>`<span style="background:rgb(${c})">${(s.daily?DT:HT)[i]}</span>`).join("")+`<em>mm${s.daily?"/jour":"/h"}</em>`;
+}
+function stop(){cancelAnimationFrame(timer);timer=null;$("play").textContent="▶"}
+function tick(now){const dt=Math.min(.1,(now-last)/1000);last=now;let p=pos+dt*(pos<split-1?4:1.2);if(p>steps.length-1)p=0;frame(p);timer=requestAnimationFrame(tick)}
+$("play").onclick=()=>{if(timer)return stop();if(!steps.length)return;$("play").textContent="⏸";last=performance.now();timer=requestAnimationFrame(tick)};
+$("t").oninput=e=>{stop();frame(fromU(+e.target.value/10))};
+function ticks(){
+  const max=toU(steps.length-1),out=[];let prev="";
+  steps.forEach((s,i)=>{if(s.day!==prev){prev=s.day;out.push([toU(i),i?date(s.day,{weekday:"short",day:"numeric"}).replace(".",""):"Auj."])}});
+  const kept=[];for(const o of out)if(!kept.length||(o[0]-kept.at(-1)[0])/max>.13)kept.push(o);
+  $("ticks").innerHTML=kept.map(([u,l])=>`<span style="left:${u/max*100}%">${l}</span>`).join("");
+}
+
+function locate(){
+  const fail=()=>{$("msg").textContent="Position indisponible : recherchez votre ville.";if(!place)setPlace({name:"Bordeaux",lat:44.84,lon:-0.58})};
+  if(!navigator.geolocation)return fail();
+  $("msg").textContent="Localisation…";
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const lat=+pos.coords.latitude.toFixed(4),lon=+pos.coords.longitude.toFixed(4);let name="Ma position";
+    try{const c=await getJSON(`https://geo.api.gouv.fr/communes?lat=${lat}&lon=${lon}&fields=nom`);if(c[0])name=c[0].nom}catch(e){}
+    setPlace({name,lat,lon,gps:true});
+  },fail,{timeout:10000,maximumAge:300000});
+}
+$("gps").onclick=locate;
+let typing;
+$("q").oninput=()=>{clearTimeout(typing);const v=$("q").value.trim();if(v.length<2){$("sugg").hidden=true;return}
+  typing=setTimeout(async()=>{try{const r=(await getJSON("https://geocoding-api.open-meteo.com/v1/search?count=6&language=fr&name="+encodeURIComponent(v))).results||[];
+    if($("q").value.trim()!==v)return;$("sugg").hidden=false;
+    $("sugg").innerHTML=r.map((p,i)=>`<button data-i="${i}">${esc(p.name)} <span class="mu">${esc([p.admin2||p.admin1,p.country_code].filter(Boolean).join(", "))}</span></button>`).join("")||"<button>Aucune ville trouvée</button>";
+    [...$("sugg").querySelectorAll("[data-i]")].forEach(b=>b.onclick=()=>{const p=r[b.dataset.i];setPlace({name:p.name,lat:p.latitude,lon:p.longitude})});
+  }catch(e){$("msg").textContent="Recherche indisponible."}},300)};
+$("q").onkeydown=e=>{if(e.key==="Enter")$("sugg").querySelector("[data-i]")?.click()};
+
+
+load().then(()=>{$("t").max=Math.round(toU(steps.length-1)*10);ticks();frame(0);pickCities()}).catch(e=>{$("when").textContent="Prévisions indisponibles";$("msg").textContent=e.message+" — réessayez dans une minute."});
+const saved=store("lieu");if(saved&&!saved.gps)setPlace(saved);else locate();
+pickCities();
+</script></body></html>
