@@ -40,7 +40,13 @@ input[type=search]{flex:1;min-width:0;font:600 17px system-ui;color:var(--weathe
 .me svg{width:34px;height:42px;margin-top:4px;filter:drop-shadow(0 3px 6px #0009)}
 .leaflet-control-attribution{background:rgba(5,27,53,.9)!important;color:#d8e7fb!important;border:1px solid var(--weather-border);border-radius:18px;padding:5px 14px!important;margin:0 10px calc(8px + env(safe-area-inset-bottom)) 0!important;font-size:11px!important}
 .leaflet-control-attribution a{color:#d8e7fb!important}
-.leaflet-top.leaflet-right{top:auto;bottom:44px}
+.leaflet-top.leaflet-right{top:auto;bottom:calc(var(--dh,0px) + 44px)}.leaflet-bottom{bottom:var(--dh,0px)}
+#days{position:fixed;z-index:1000;left:0;right:0;bottom:0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(160deg,rgba(7,31,59,.98),rgba(11,54,93,.97));border-top:1px solid var(--weather-border);box-shadow:0 -10px 26px #000a}#days::-webkit-scrollbar{display:none}
+#days button{flex:0 0 66px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 8px;border-radius:18px;background:rgba(5,27,53,.7);border:1px solid rgba(89,164,241,.35);color:var(--weather-text);font:inherit;cursor:pointer;line-height:1.1}
+#days button.on{background:linear-gradient(110deg,#1264BE,#168BEF);border-color:rgba(111,194,255,.75);box-shadow:0 0 18px rgba(30,137,255,.35)}
+#days small{font:600 12px system-ui;color:var(--weather-muted)}#days small::first-letter{text-transform:uppercase}#days button.on small{color:#fff}
+#days img{width:34px;height:34px}#days b{font:700 17px system-ui}#days u{font:500 13px system-ui;text-decoration:none;color:var(--weather-muted)}#days button.on u{color:#d8e7fb}
+#days i{font:700 11px system-ui;font-style:normal;color:var(--weather-cyan)}#days i.dry{color:var(--weather-muted);font-weight:500}
 .leaflet-control-layers{background:rgba(5,27,53,.94)!important;color:var(--weather-text);border:1px solid var(--weather-border)!important;border-radius:16px!important;box-shadow:0 8px 20px #000a!important}
 .leaflet-control-layers-toggle{background:url(assets/icons/layers.svg) center/28px no-repeat!important;width:46px!important;height:46px!important}
 .leaflet-control-layers-expanded{padding:8px 14px;font-size:15px;line-height:2}
@@ -52,6 +58,7 @@ input[type=search]{flex:1;min-width:0;font:600 17px system-ui;color:var(--weathe
 <div id="msg"></div><div id="say"><div class="txt"><b>Chargement…</b></div></div></header>
 <div id="colbg"></div><div id="sel"></div><div id="col"><div id="pad"></div><canvas id="rib"></canvas><div id="pad2"></div></div>
 <div id="cur"></div>
+<nav id="days" aria-label="Les 14 prochains jours"></nav>
 <script src="villes.js?v=12"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -208,7 +215,7 @@ function pickCities(){
   cities.clearLayers();cityMarks=[];const size=map.getSize(),w=124,h=68,taken=[];
   if(place){const q=map.latLngToContainerPoint([place.lat,place.lon]);taken.push({x:q.x,y:q.y-50,w:170,h:110})}
   for(const c of VILLES){if(cityMarks.length>=28)break;const q=map.latLngToContainerPoint([c[1],c[2]]);
-    const hh=document.querySelector("header").offsetHeight;if(q.x<cwPx()+w/2+4||q.y<hh+h/2||q.x>size.x-w/2-4||q.y>size.y-h/2-40)continue;
+    const hh=document.querySelector("header").offsetHeight;if(q.x<cwPx()+w/2+4||q.y<hh+h/2||q.x>size.x-w/2-4||q.y>size.y-$("days").offsetHeight-h/2-60)continue;
     if(taken.some(o=>Math.abs(o.x-q.x)<(o.w+w)/2&&Math.abs(o.y-q.y)<(o.h+h)/2))continue;taken.push({x:q.x,y:q.y,w,h});
     cityMarks.push({c,key:"",m:L.marker([c[1],c[2]],{title:c[0],icon:L.divIcon({className:"city",iconSize:[w,h],html:""})}).on("click",()=>setPlace({name:c[0],lat:c[1],lon:c[2],keep:true})).addTo(cities)})}
   update(curH);
@@ -227,6 +234,7 @@ function update(h){
   if(rad)sky=rad.wet?(rad.heavy?"forte pluie":"pluie")+(rad.est?" attendue":" sur place"):"pas de pluie au radar";
   else if(v){const w=v.wet;sky=(w>=.8?"pluie quasi certaine":w>=.5?"pluie probable":w>=.2?"pluie possible":"temps sec")+(w>=.2?` (${fmt(v.rain,1)} mm${v.daily?"":"/h"})`:"")}
   if(v){const sp=v.hi-v.lo,clear=v.wet<=.2||v.wet>=.8;trust=v.n<2?"un seul modèle":sp<=1.5&&clear?"fiabilité forte":sp<=3.5?"fiabilité moyenne":"fiabilité faible"}
+  const dkey=local(t).slice(0,10);if(dkey!==dayOn){dayOn=dkey;for(const b of $("days").children){const on=b.dataset.day===dkey;b.classList.toggle("on",on);if(on)b.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"})}}
   const d=today,dk=d?kind(d.code)[0]:"cloud";
   const nt=night(t),scene=!d?"day":d.code>=96?"hail":d.code>=95?"storm":["snow"].includes(dk)?"snow":["rain","shower"].includes(dk)?"rain":dk==="fog"?"fog":nt?"night":"day";
   document.querySelector("header").style.setProperty("--scene",`url(assets/scenes/header-${scene}.svg)`);
@@ -243,10 +251,20 @@ function update(h){
     el.innerHTML=cv?card(o.c[0],cv,dd,night(t)):`<div class="card"><span>…</span></div>`}
 }
 
+/* récapitulatif des 14 prochains jours de la ville choisie */
+let dayOn="";
+function renderDays(){
+  const today=local(NOW).slice(0,10),list=P.D.filter(r=>r.day>=today).slice(0,14);
+  $("days").innerHTML=list.map((r,i)=>`<button data-day="${r.day}"><small>${i?dayName(r.t,{weekday:"short",day:"numeric"}).replace(".",""):"Auj."}</small>${ico(r.code,false)}<b>${fmt(r.temp)}°</b><u>${fmt(r.tmin)}°</u>${r.rain>=1?`<i>${fmt(r.rain,r.rain<10?1:0)} mm</i>`:'<i class="dry">sec</i>'}</button>`).join("");
+  dayOn="";layout();update(curH);
+}
+$("days").onclick=e=>{const b=e.target.closest("[data-day]");if(!b)return;const r=P.D.find(x=>x.day===b.dataset.day);
+  const h=b.dataset.day===local(NOW).slice(0,10)?0:Math.min(359,(r.t-NOW)/HR);$("col").scrollTo({top:yOf(h),behavior:"smooth"})};
+
 /* mise en page : le curseur reste au tiers haut de la colonne */
 let curOff=0;
 function layout(){
-  const top=document.querySelector("header").offsetHeight-14,bottom=0,col=$("col"),hgt=innerHeight-top-bottom;
+  const top=document.querySelector("header").offsetHeight-14,bottom=$("days").offsetHeight;document.documentElement.style.setProperty("--dh",bottom+"px");const col=$("col"),hgt=innerHeight-top-bottom;
   Object.assign(col.style,{top:top+"px",height:hgt+"px"});curOff=Math.round(hgt/3);
   $("pad").style.height=curOff+"px";$("rib").style.height=TOTAL+"px";$("pad2").style.height=(hgt-curOff)+"px";$("cur").style.top=(top+curOff)+"px";
   Object.assign($("colbg").style,{top:top+"px",height:hgt+"px"});$("sel").style.top=(top+curOff-21)+"px";
@@ -264,7 +282,7 @@ async function setPlace(p){
   loadRadar(p,id).catch(()=>{});
   try{
     const d=await getJSON(API+`&latitude=${p.lat}&longitude=${p.lon}&models=${KEYS}&forecast_days=15&hourly=temperature_2m,precipitation,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,sunrise,sunset`);
-    if(id!==seq)return;P=rows(d,true);await drawRibbon();if(!setPlace.done){setPlace.done=1;$("col").scrollTop=yOf(0)}update(hOf($("col").scrollTop));
+    if(id!==seq)return;P=rows(d,true);await drawRibbon();renderDays();if(!setPlace.done){setPlace.done=1;$("col").scrollTop=yOf(0)}update(hOf($("col").scrollTop));
   }catch(e){if(id===seq)$("msg").textContent="Prévisions indisponibles ("+e.message+")."}
 }
 map.on("click",async e=>{const p={name:"Point choisi",lat:+e.latlng.lat.toFixed(4),lon:+e.latlng.lng.toFixed(4),keep:true};
