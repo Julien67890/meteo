@@ -29,6 +29,7 @@ h2{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mu);
 .scroll{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.scroll::-webkit-scrollbar{display:none}
 .chip{flex:0 0 58px;padding:8px 0;text-align:center}.chip small{display:block;color:var(--mu);font-size:11px;text-transform:capitalize}.chip.on{background:var(--ac);color:#06203d}.chip.on small{color:#06203d}
 #france{height:420px;border-radius:16px;background:#16335f}#rmap{height:390px;border-radius:16px;background:#16335f}
+#france .leaflet-tile-pane{filter:brightness(.6) saturate(.8)}
 .pin{display:flex;flex-direction:column;align-items:center;width:60px!important;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;font:700 12px system-ui;cursor:pointer}.pin svg{width:30px;height:30px;filter:drop-shadow(0 1px 3px #000a)}
 details{border-top:1px solid var(--line)}details:first-of-type{border-top:0}
 summary{display:grid;align-items:center;gap:8px;padding:10px 2px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
@@ -143,7 +144,7 @@ let fr=null,frData=null,pins=null,day=0;
 async function initFrance(){
   try{
     fr=L.map("france",{zoomSnap:.25,zoomControl:false,scrollWheelZoom:false}).fitBounds([[41.6,-4.6],[50.9,8.8]],{padding:[30,20]});
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap, © CARTO"}).addTo(fr);pins=L.layerGroup().addTo(fr);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{attribution:"Esri, Maxar"}).addTo(fr);pins=L.layerGroup().addTo(fr);
     const d=await getJSON(API+`&latitude=${CITIES.map(c=>c[1])}&longitude=${CITIES.map(c=>c[2])}&forecast_days=15&daily=weather_code,temperature_2m_max,temperature_2m_min`);
     frData=d.map(x=>x.daily);
     $("days").innerHTML=frData[0].time.map((t,i)=>`<button class="chip" data-d="${i}"><small>${i?date(t,{weekday:"short"}):"Auj."}</small>${date(t,{day:"numeric"})}</button>`).join("");
