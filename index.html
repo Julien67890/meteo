@@ -2,7 +2,8 @@
 <html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0B4B91">
 <title>Ciel — Météo</title>
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icone-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preload" as="image" href="assets/scenes/sun.jpg"><link rel="preload" as="image" href="assets/scenes/night.jpg"><link rel="preload" as="image" href="assets/scenes/rain.jpg"><link rel="icon" href="icone-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
@@ -10,7 +11,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--weather-bg);color:var(--weather-text);font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #map{position:fixed;inset:0;background:var(--weather-bg)}#map.sat .leaflet-tile-pane{filter:brightness(.85) saturate(.9)}
-header{position:fixed;z-index:1000;left:0;right:0;top:0;padding:calc(8px + env(safe-area-inset-top)) 12px 22px;background-image:var(--scene,none),linear-gradient(#ffffff1a,#0000002e);background-position:left bottom,0 0;background-size:cover,100% 100%;background-repeat:no-repeat;background-color:var(--sky,#1670c4);transition:background-color .8s;box-shadow:0 10px 26px #000a}
+header{position:fixed;z-index:1000;left:0;right:0;top:0;padding:calc(8px + env(safe-area-inset-top)) 12px 22px;background-image:linear-gradient(#0000002e,#00000014 45%,#0000004d),var(--scene,none);background-position:0 0,center 62%;background-size:100% 100%,cover;background-repeat:no-repeat;background-color:var(--sky,#1670c4);transition:background-color .8s;box-shadow:0 10px 26px #000a}
 .search{display:flex;gap:8px;position:relative;z-index:10}
 .btn{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:14px;background:linear-gradient(145deg,#082747,#0e3d70);border:1px solid var(--weather-border);box-shadow:0 6px 16px #0009;cursor:pointer;padding:0}.btn img{width:23px;height:23px}
 .field{flex:1;min-width:0;display:flex;align-items:center;gap:7px;padding:0 14px;height:42px;border-radius:21px;background:rgba(5,27,53,.5);border:1px solid rgba(89,164,241,.55);backdrop-filter:blur(12px)}.field img{width:17px;height:17px;flex:none}
@@ -240,8 +241,8 @@ function update(h){
   /* couleur du ciel selon le temps de l'heure choisie (ou de la journée au-delà de 7 jours) et la nuit */
   const nt=night(t),code=v?.code??d?.code,ck=code==null?"cloud":kind(code)[0],hail=code>=96;
   const skyc=hail||ck==="storm"?"#74304a":ck==="snow"?"#7a93ad":ck==="fog"?"#6b7c88":["rain","shower"].includes(ck)?"#5c7472":ck==="cloud"?(nt?"#24395a":"#4d6a86"):nt?"#0c3778":"#1670c4";
-  const scene=hail?"hail":ck==="storm"?"storm":ck==="snow"?"snow":["rain","shower"].includes(ck)?"rain":ck==="fog"?"fog":nt?"night":"day";
-  const H=document.querySelector("header");H.style.setProperty("--sky",skyc);H.style.setProperty("--scene",`url(assets/scenes/header-${scene}.svg)`);
+  const scene=hail||ck==="snow"?"snow":ck==="storm"?"storm":["rain","shower"].includes(ck)?"rain":ck==="fog"?"fog":nt?"night":ck==="cloud"?"cloud":"sun";
+  const H=document.querySelector("header");H.style.setProperty("--sky",skyc);H.style.setProperty("--scene",`url(assets/scenes/${scene}.jpg)`);
   document.querySelector('meta[name="theme-color"]').content=skyc;
   let dayTxt="",dayTrust="";
   if(d){dayTxt=d.rain>=1?`💧 ${fmt(d.rain,1)} mm`+(d.wet<.8?` · ${Math.round(d.wet*KEYS.length)}/${KEYS.length} modèles`:""):"journée sèche";
