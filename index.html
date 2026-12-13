@@ -84,11 +84,13 @@ function vote(v){const n={};v.forEach(c=>{const i=kind(c)[0];n[i]=n[i]||{k:0,c};
 function rows(d,hourlyVars){
   const off=d.utc_offset_seconds*1000,h=d.hourly,x=d.daily,H=[],D=[];
   h.time.forEach((t,i)=>{const T=vals(h,"temperature_2m",i);if(!T.length)return;const R=hourlyVars?vals(h,"precipitation",i+1):[];
-    H.push({t:Date.parse(t+"Z")-off,temp:mean(T),lo:Math.min(...T),hi:Math.max(...T),n:T.length,rain:mean(R)??0,wet:R.length?R.filter(v=>v>=.1).length/R.length:0,code:vote(vals(h,"weather_code",i))})});
+    H.push({t:Date.parse(t+"Z")-off,temp:mean(T),lo:Math.min(...T),hi:Math.max(...T),n:T.length,rain:mean(R)??0,wet:R.length?R.filter(v=>v>=.1).length/R.length:0,code:vote(vals(h,"weather_code",i))});agree(H.at(-1),.05)});
   x.time.forEach((t,i)=>{const T=vals(x,"temperature_2m_max",i);if(!T.length)return;const R=vals(x,"precipitation_sum",i),first=n=>vals(x,n,i)[0];
-    D.push({t:Date.parse(t+"T12:00Z")-off,temp:mean(T),lo:Math.min(...T),hi:Math.max(...T),n:T.length,tmin:mean(vals(x,"temperature_2m_min",i)),rain:mean(R)??0,wet:R.length?R.filter(v=>v>=1).length/R.length:0,code:vote(vals(x,"weather_code",i)),day:t,rise:first("sunrise")&&Date.parse(first("sunrise")+"Z")-off,set:first("sunset")&&Date.parse(first("sunset")+"Z")-off,daily:true})});
+    D.push({t:Date.parse(t+"T12:00Z")-off,temp:mean(T),lo:Math.min(...T),hi:Math.max(...T),n:T.length,tmin:mean(vals(x,"temperature_2m_min",i)),rain:mean(R)??0,wet:R.length?R.filter(v=>v>=1).length/R.length:0,code:vote(vals(x,"weather_code",i)),day:t,rise:first("sunrise")&&Date.parse(first("sunrise")+"Z")-off,set:first("sunset")&&Date.parse(first("sunset")+"Z")-off,daily:true});agree(D.at(-1),.3)});
   return{H,D};
 }
+const WET=c=>c!=null&&((c>=51&&c<=67)||(c>=80&&c<=82));
+function agree(r,limit){if(WET(r.code)&&r.rain<limit)r.code=3;return r}
 const lerp=(a,b,k,f)=>a[f]==null?b[f]:b[f]==null?a[f]:a[f]+(b[f]-a[f])*k;
 const dayOf=(P,t)=>P?.D.find(r=>r.day===local(t).slice(0,10));
 function night(t){const d=dayOf(P,t);if(d?.rise&&d?.set)return t<d.rise||t>d.set;const h=+local(t).slice(11,13);return h<8||h>=18}
@@ -144,7 +146,7 @@ async function drawRibbon(){
     x.font="700 13px system-ui";x.fillStyle="#F4F8FF";
     if(k==="d"){x.fillText(fmt(v.temp)+"°",30,y);x.font="500 11px system-ui";x.fillStyle="#B8CBE4";x.fillText(fmt(v.tmin)+"°",56,y)}
     else x.fillText(fmt(v.temp)+"°",k==="m"?59:54,y);
-    const mm=v.rain,show=v.daily?mm>=1:mm>=.1;
+    const mm=v.rain,show=v.daily?mm>=.3:mm>=.1;
     if(show){x.textAlign="left";const mx=k==="d"?78:k==="m"?84:80;x.font="700 10px system-ui";x.fillStyle="#7DDCFF";x.fillText(fmt(mm,mm<10?1:0),mx,y-5);x.font="9px system-ui";x.fillText("mm",mx,y+6)}}
   for(const t of days){const y=yOf((t-NOW)/HR);if(y<=0||y>=TOTAL)continue;
     x.font="700 11px system-ui";x.textAlign="center";const lab=dayName(t,{weekday:"long",day:"numeric"}),wd=x.measureText(lab).width+20;
@@ -208,7 +210,7 @@ function showRadar(t){
 /* villes autour, au-delà de 2 h : icône, max / min du jour, pluie du jour */
 function card(name,v,dd,nt,hl){
   const daily=v.daily,temp=daily?`<b>${fmt(v.temp)}°</b><u>${fmt(dd?.tmin??v.tmin)}°</u>`:`<b>${fmt(v.temp)}°</b>`;
-  const mm=v.rain,wet=daily?mm>=1:mm>=.1,rain=wet?`<small>${fmt(mm,mm<10?1:0)} mm${daily?"":"/h"}</small>`:`<small class="dry">sec</small>`;
+  const mm=v.rain,wet=daily?mm>=.3:mm>=.1,rain=wet?`<small>${fmt(mm,mm<10?1:0)} mm${daily?"":"/h"}</small>`:`<small class="dry">sec</small>`;
   const sunny=!nt&&!hl&&["sun","part"].includes(kind(v.code)[0])&&wname(v.code,false)==="sun";
   return`<div class="card${hl?" hl":""}${sunny?" sun":""}">${ico(v.code,nt)}<div><em>${esc(name)}</em><span>${temp}</span>${rain}</div></div>`;
 }
@@ -245,7 +247,7 @@ function update(h){
   const H=document.querySelector("header");H.style.setProperty("--sky",skyc);H.style.setProperty("--scene",`url(assets/scenes/${scene}.jpg)`);
   document.querySelector('meta[name="theme-color"]').content=skyc;
   let dayTxt="",dayTrust="";
-  if(d){dayTxt=d.rain>=1?`💧 ${fmt(d.rain,1)} mm`+(d.wet<.8?` · ${Math.round(d.wet*KEYS.length)}/${KEYS.length} modèles`:""):"journée sèche";
+  if(d){dayTxt=d.rain>=1?`💧 ${fmt(d.rain,1)} mm`+(d.wet<.8?` · ${Math.round(d.wet*KEYS.length)}/${KEYS.length} modèles`:""):d.rain>=.3?`💧 faibles pluies (${fmt(d.rain,1)} mm)`:"journée sèche";
     const sp=d.hi-d.lo;dayTrust=d.n<2?"un seul modèle":sp<=1.5?"fiabilité forte":sp<=3.5?"fiabilité moyenne":"fiabilité faible"}
   const title=dayName(t,{weekday:"long",day:"numeric"})+(v?.daily?"":" · "+(Math.abs(h)<=2?local(t).slice(11,16):local(t).slice(11,13)+" h"));
   $("say").innerHTML=`<div class="big">${v?fmt(v.temp)+"°":"–"}</div><div class="txt"><b>${esc(title)}</b><span>${d?kind(d.code)[1]+` · jour ${fmt(d.temp)}° nuit ${fmt(d.tmin)}°`:""}</span><span>${[rad?sky:dayTxt,dayTrust].filter(Boolean).join(" · ")}</span></div>`+(code!=null?ico(code,nt,"hero"):"");
@@ -261,7 +263,7 @@ function update(h){
 let dayOn="";
 function renderDays(){
   const today=local(NOW).slice(0,10),list=P.D.filter(r=>r.day>=today).slice(0,14);
-  $("days").innerHTML=list.map((r,i)=>`<button data-day="${r.day}"><small>${i?dayName(r.t,{weekday:"short",day:"numeric"}).replace(".",""):"Auj."}</small>${ico(r.code,false)}<b>${fmt(r.temp)}°</b><u>${fmt(r.tmin)}°</u>${r.rain>=1?`<i>${fmt(r.rain,r.rain<10?1:0)} mm</i>`:'<i class="dry">sec</i>'}</button>`).join("");
+  $("days").innerHTML=list.map((r,i)=>`<button data-day="${r.day}"><small>${i?dayName(r.t,{weekday:"short",day:"numeric"}).replace(".",""):"Auj."}</small>${ico(r.code,false)}<b>${fmt(r.temp)}°</b><u>${fmt(r.tmin)}°</u>${r.rain>=.3?`<i>${fmt(r.rain,r.rain<10?1:0)} mm</i>`:'<i class="dry">sec</i>'}</button>`).join("");
   dayOn="";layout();pickCities();
 }
 $("days").onclick=e=>{const b=e.target.closest("[data-day]");if(!b)return;const r=P.D.find(x=>x.day===b.dataset.day);
