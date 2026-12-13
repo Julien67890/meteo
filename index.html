@@ -43,6 +43,8 @@ section{position:absolute;inset:0;display:flex;flex-direction:column}section[hid
 .leaflet-control-attribution{font-size:9px!important}
 nav{display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0a1830;border-top:1px solid var(--line)}
 nav button{flex:1;padding:9px;border-color:transparent;background:none;color:var(--mu)}nav button.on{background:var(--glass);color:var(--tx);font-weight:700}
+.legend{display:flex;justify-content:center;margin-bottom:8px;font:700 10px system-ui;color:#06203d}.legend span{padding:2px 7px}.legend em{color:var(--mu);font-style:normal;margin-left:6px;align-self:center}
+.map .leaflet-image-layer{image-rendering:auto}
 </style>
 </head>
 <body>
@@ -52,17 +54,17 @@ nav button{flex:1;padding:9px;border-color:transparent;background:none;color:var
 </header>
 <main>
 <section id="tab-fr"><div class="layers" id="fr-layers"></div><div class="map" id="france"></div>
-<div class="panel"><div class="when" id="fr-when">Chargement…</div><div class="err" id="fr-err"></div>
+<div class="panel"><div class="when" id="fr-when">Chargement…</div><div class="legend" id="fr-leg"></div><div class="err" id="fr-err"></div>
 <div class="bar"><button id="fr-play" aria-label="Lecture">▶</button><input type="range" id="fr-t" min="0" max="0" value="0" aria-label="Avancer dans le temps"></div></div></section>
 <section id="tab-h" hidden><div class="layers" id="h-layers"></div><div class="map" id="hmap"></div>
-<div class="panel"><div class="when" id="h-when">Chargement…</div><div class="err" id="h-err"></div>
+<div class="panel"><div class="when" id="h-when">Chargement…</div><div class="legend" id="h-leg"></div><div class="err" id="h-err"></div>
 <div class="bar"><button id="h-play" aria-label="Lecture">▶</button><input type="range" id="h-t" min="0" max="0" value="0" aria-label="Avancer dans le temps"></div></div></section>
 <section id="tab-p" hidden><div class="map" id="rmap"></div>
 <div class="panel"><div class="when" id="lab">Chargement…</div><div class="err" id="p-msg"></div>
 <div class="bar"><button id="play" aria-label="Lecture">▶</button><input type="range" id="t" min="0" max="0" value="0" aria-label="Avancer dans le temps"></div></div></section>
 </main>
 <nav><button id="b-fr" class="on">🗺️ 15 jours</button><button id="b-h">🕒 Heures</button><button id="b-p">🌧️ Pluie</button></nav>
-<script src="villes.js?v=5"></script>
+<script src="villes.js?v=6"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -79,7 +81,7 @@ const DROPS=c=>`<path stroke="${c}" stroke-width="4" stroke-linecap="round" d="M
 function kind(c){if(c==null)return["cloud","Indisponible"];if(c>=95)return["storm","Orages"];if(c>=85)return["snow","Averses de neige"];if(c>=80)return["shower","Averses"];if(c>=71&&c<=77)return["snow","Neige"];if(c>=61)return["rain","Pluie"];if(c>=51)return["rain","Bruine"];if(c>=45)return["fog","Brouillard"];if(c===3)return["cloud","Couvert"];if(c>=1)return["part","Éclaircies"];return["sun","Ensoleillé"]}
 function icon(c){const k=kind(c)[0];const body={sun:SUN(32,32,13),part:SUN(40,22,10)+CLOUD(6),cloud:CLOUD(-6,"#8fa6cc")+CLOUD(4),rain:CLOUD(-5)+DROPS("#5cc8ff"),shower:SUN(42,19,9)+CLOUD(-3)+DROPS("#5cc8ff"),snow:CLOUD(-5)+`<g fill="#fff"><circle cx="21" cy="52" r="3"/><circle cx="33" cy="57" r="3"/><circle cx="45" cy="52" r="3"/></g>`,storm:CLOUD(-5,"#8fa6cc")+`<path fill="#ffc83d" d="M34 36l-11 16h8l-4 11 15-18h-9l5-9z"/>`,fog:CLOUD(-8)+`<path stroke="#a9bbdb" stroke-width="4" stroke-linecap="round" d="M14 46h36M20 55h28"/>`}[k];return `<svg viewBox="0 0 64 64" role="img" aria-label="${kind(c)[1]}">${body}</svg>`}
 /* lieu */
-const VERSION="5";
+const VERSION="6";
 let place=null, seq=0;
 const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 /* 5 modèles : toutes les valeurs affichées sont leur moyenne */
@@ -94,6 +96,11 @@ const avg=(o,name,i)=>name==="weather_code"?vote(each(o,name,i)):mean(each(o,nam
 const round=x=>x==null?null:Math.round(x*10)/10;
 const parisNow=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"}).format(new Date()).replace(" ","T");
 
+async function pick({lat,lng}){
+  const p={name:"Point choisi",lat:+lat.toFixed(4),lon:+lng.toFixed(4),keep:true};
+  try{const c=await getJSON(`https://geo.api.gouv.fr/communes?lat=${p.lat}&lon=${p.lon}&fields=nom`);if(c[0])p.name=c[0].nom}catch(e){}
+  setPlace(p);
+}
 function setPlace(p){
   place=p;const id=++seq;store("lieu",p);$("q").value=p.name;$("q").blur();$("sugg").hidden=true;$("msg").textContent="";
   stopPlay();radar=null;$("lab").textContent="Chargement du radar…";$("p-msg").textContent="";if(layer){layer.remove();layer=null}
@@ -168,9 +175,69 @@ function hourSteps(){
   const now=parisNow(),today=now.slice(0,10),h=+now.slice(11,13);
   return Array.from({length:72},(_,i)=>{const a=addHours(today,h+i);return{a,label:date(a.slice(0,10),{weekday:"long",day:"numeric"})+" · "+a.slice(11,13)+" h"}});
 }
+/* zones : une grille de points (tous les 1°, environ 100 km), moyenne des 5 modèles, lissée entre les points */
+const LATS=Array.from({length:12},(_,i)=>41+i), LONS=Array.from({length:16},(_,i)=>-5+i);
+const POINTS=LATS.flatMap(a=>LONS.map(o=>[a,o]));
+const GROUPS={h:{sky:["cloud_cover","precipitation"],temp:["temperature_2m"],wind:["wind_speed_10m","wind_gusts_10m"]},
+  d:{sky:["cloud_cover_mean","precipitation_sum"],temp:["temperature_2m_max"],wind:["wind_speed_10m_max","wind_gusts_10m_max"]}};
+const GROUP={temps:"sky",rain:"sky",temp:"temp",wind:"wind",gust:"wind"};
+const grids={}, loading={};
+function loadGrid(type,group){
+  const key=`m5g:${type}:${group}`,ok=g=>g&&Date.now()-g.at<3*TTL&&g.day===parisNow().slice(0,10);
+  if(ok(grids[key]))return Promise.resolve(grids[key]);
+  const saved=store(key);if(ok(saved))return Promise.resolve(grids[key]=saved);
+  return loading[key]||(loading[key]=(async()=>{
+    const names=GROUPS[type][group],q=type==="d"?`&forecast_days=15&daily=${names}`:`&forecast_days=4&hourly=${names}`;
+    const d=[].concat(await getJSON(API+`&latitude=${POINTS.map(p=>p[0])}&longitude=${POINTS.map(p=>p[1])}&models=${KEYS}${q}`));
+    const part=x=>type==="d"?x.daily:x.hourly,g={at:Date.now(),day:parisNow().slice(0,10),time:part(d[0]).time,v:{}};
+    names.forEach(n=>g.v[n]=d.map(x=>part(x).time.map((t,i)=>round(mean(each(part(x),n,i))))));
+    store(key,g);return grids[key]=g})().finally(()=>delete loading[key]));
+}
+const STOPS={temp:[[-10,[125,85,205]],[0,[60,120,230]],[7,[55,190,215]],[13,[105,200,95]],[19,[245,215,60]],[26,[245,140,40]],[34,[215,40,40]]],
+  wind:[[0,[190,235,210]],[20,[120,210,120]],[40,[245,215,60]],[60,[245,140,40]],[90,[215,40,40]],[120,[170,60,200]]]};
+function ramp(stops,v){let i=0;while(i<stops.length-2&&v>stops[i+1][0])i++;const [a,x]=stops[i],[b,y]=stops[i+1],k=Math.max(0,Math.min(1,(v-a)/(b-a)));return x.map((c,j)=>c+(y[j]-c)*k)}
+const RAIN=[[.1,[175,215,255]],[1,[60,135,250]],[3,[30,170,90]],[5,[240,220,40]],[20,[235,60,40]]];
+function paint(layer,a,b,daily){
+  if(layer==="temp")return[...ramp(STOPS.temp,Math.floor(a/2)*2+1),165];
+  if(layer==="wind"||layer==="gust")return[...ramp(STOPS.wind,Math.floor(a/10)*10+5),a<10?70:165];
+  const rain=layer==="rain"?a:b,f=daily?4:1;let c=null;for(const [t,col] of RAIN)if(rain>=t*f)c=col;
+  if(c)return[...c,215];
+  if(layer==="rain")return[0,0,0,0];
+  return a>=85?[205,212,225,170]:a>=60?[225,230,240,125]:a>=35?[240,243,250,70]:[0,0,0,0];
+}
+const merc=a=>Math.log(Math.tan(Math.PI/4+a*Math.PI/360));
+const W=300,H=300,TOP=merc(52),BOT=merc(41);
+const ROWS=Array.from({length:H},(_,y)=>(2*Math.atan(Math.exp(TOP-(TOP-BOT)*(y+.5)/H))-Math.PI/2)*180/Math.PI-41);
+const canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;
+function zoneImage(layer,fields,daily){
+  const x=canvas.getContext("2d"),img=x.createImageData(W,H),n=LONS.length;
+  for(let py=0;py<H;py++){const fy=Math.max(0,Math.min(10.999,ROWS[py])),j=fy|0,v=fy-j;
+    for(let px=0;px<W;px++){const fx=(px+.5)/W*15,i=Math.min(14,fx|0),u=fx-i,p=j*n+i;
+      const val=f=>f[p]*(1-u)*(1-v)+f[p+1]*u*(1-v)+f[p+n]*(1-u)*v+f[p+n+1]*u*v;
+      const c=paint(layer,val(fields[0]),fields[1]?val(fields[1]):0,daily),o=(py*W+px)*4;
+      c[3]*=Math.min(1,fx/.8,(15-fx)/.8,fy/.6,(11-fy)/.6);
+      img.data.set(c,o)}}
+  x.putImageData(img,0,0);return canvas.toDataURL();
+}
+/* valeurs de la grille pour une position du curseur, éventuellement entre deux instants */
+function fields(type,layer,steps,pos){
+  const group=GROUP[layer],g=grids[`m5g:${type}:${group}`];if(!g)return null;
+  const names=layer==="temps"?GROUPS[type].sky:layer==="rain"?[GROUPS[type].sky[1]]:layer==="temp"?GROUPS[type].temp:[GROUPS[type].wind[layer==="wind"?0:1]];
+  const at=(n,s)=>{const t=g.time.findIndex(x=>type==="d"?x===s.day:x.slice(0,13)===s.a),i=t+(type==="h"&&n==="precipitation"?1:0);return t<0?null:g.v[n].map(row=>row[i]??0)};
+  const i=Math.floor(pos),k=pos-i;
+  const out=names.map(n=>{const a=at(n,steps[i]),b=k&&steps[i+1]?at(n,steps[i+1]):null;return a&&b?a.map((v,p)=>v+(b[p]-v)*k):a});
+  return out.some(f=>!f)?null:out;
+}
+function legend(layer,daily){
+  const chip=(t,c)=>`<span style="background:rgb(${c})">${t}</span>`;
+  if(layer==="temp")return[0,5,10,15,20,25,30].map(v=>chip(v+"°",ramp(STOPS.temp,v))).join("");
+  if(layer==="wind"||layer==="gust")return[10,20,40,60,90].map(v=>chip(v,ramp(STOPS.wind,v))).join("")+"<em>km/h</em>";
+  return(layer==="temps"?chip("Nuages",[215,221,232]):"")+RAIN.map(([t,c])=>chip(t*(daily?4:1),c)).join("")+`<em>mm${daily?"/j":"/h"}</em>`;
+}
+
 function franceMap(tab,mid,p,type,makeSteps){
   const hourly=type==="h";
-  const M={tab,map:null,pins:null,steps:[],i:0,layer:"temps",timer:null,shown:[],wait:null,at:""};
+  const M={tab,map:null,pins:null,steps:[],i:0,pos:0,over:null,layer:"temps",timer:null,shown:[],wait:null,at:""};
   M.stop=()=>{clearInterval(M.timer);M.timer=null;$(p+"-play").textContent="▶"};
   const me=()=>place&&[place.name,place.lat,place.lon];
   /* la bulle du lieu réserve sa place, puis grandes villes, préfectures, sous-préfectures */
@@ -178,7 +245,7 @@ function franceMap(tab,mid,p,type,makeSteps){
     const size=M.map.getSize(),names=M.map.getZoom()>=7.5,full=M.layer==="temps";
     const w=full?(names?64:48):(names?58:32),h=full?(hourly?66:54)+(names?12:0):(names?34:21),taken=[],kept=[];
     if(me()){const q=M.map.latLngToContainerPoint([place.lat,place.lon]);taken.push({x:q.x,y:q.y-42,w:170,h:108})}
-    for(const c of VILLES){
+    for(const c of M.map.getZoom()>=8?VILLES:[]){
       if(me()&&Math.abs(c[1]-place.lat)<.03&&Math.abs(c[2]-place.lon)<.04)continue;
       const q=M.map.latLngToContainerPoint([c[1],c[2]]);
       if(q.x<w/2-8||q.y<h/2-6||q.x>size.x-w/2+8||q.y>size.y-h/2+6)continue;
@@ -186,31 +253,45 @@ function franceMap(tab,mid,p,type,makeSteps){
       taken.push({x:q.x,y:q.y,w,h});kept.push(c)}
     return{kept,w,h};
   }
+  M.zones=()=>{
+    if(!M.map)return;const f=fields(type,M.layer,M.steps,M.pos);if(!f){M.over?.setOpacity(0);return}
+    const url=zoneImage(M.layer,f,!hourly);
+    if(!M.over)M.over=L.imageOverlay(url,[[41,-5],[52,10]]).addTo(M.map);else M.over.setUrl(url).setOpacity(1);
+  };
   M.draw=()=>{
-    const step=M.steps[M.i];if(!step)return;$(p+"-when").textContent=step.label;$(p+"-t").value=M.i;
+    M.zones();M.marks();
+  };
+  M.marks=()=>{
+    const step=M.steps[M.i];if(!step)return;$(p+"-when").textContent=step.label;$(p+"-t").value=M.i;$(p+"-leg").innerHTML=legend(M.layer,!hourly);
     if(!M.map||!M.box)return;M.pins.clearLayers();const names=M.map.getZoom()>=7.5,{w,h}=M.box;
     M.shown.forEach(c=>L.marker([c[1],c[2]],{title:c[0],icon:L.divIcon({className:"pin",iconSize:[w,h],html:cell(M.layer,value(type,c,step),hourly)+(names?`<em>${esc(c[0])}</em>`:"")})})
       .on("click",()=>setPlace({name:c[0],lat:c[1],lon:c[2]})).addTo(M.pins));
     if(me())L.marker([place.lat,place.lon],{zIndexOffset:1000,icon:L.divIcon({className:"me",iconSize:[190,120],iconAnchor:[95,112],html:bubble(place.name,value(type,me(),step))})}).addTo(M.pins);
   };
+  M.grid=()=>loadGrid(type,GROUP[M.layer]).then(()=>{$(p+"-err").textContent="";M.zones()})
+    .catch(e=>{$(p+"-err").textContent="Zones indisponibles ("+e.message+"). Réessayez dans une minute."});
   M.refresh=()=>{
     const v=visible();M.box=v;M.shown=v.kept;M.draw();clearTimeout(M.wait);
-    M.wait=setTimeout(async()=>{try{if(await fetchCities(type,me()?[me(),...M.shown]:M.shown)){$(p+"-err").textContent="";M.draw()}}
+    M.wait=setTimeout(async()=>{try{if(await fetchCities(type,me()?[me(),...M.shown]:M.shown))M.marks()}
       catch(e){$(p+"-err").textContent="Données indisponibles ("+e.message+"). Réessayez dans une minute."}},350);
   };
   M.show=()=>{
     M.steps=makeSteps();M.i=Math.min(M.i,M.steps.length-1);$(p+"-t").max=M.steps.length-1;
     if(!M.map){M.map=L.map(mid,{zoomSnap:.25,maxZoom:11,minZoom:4}).setView([46.6,2.4],5);
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{attribution:"Esri, Maxar · Open-Meteo · v"+VERSION}).addTo(M.map);M.pins=L.layerGroup().addTo(M.map);M.map.on("moveend",M.refresh)}
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{attribution:"Esri, Maxar · Open-Meteo · v"+VERSION}).addTo(M.map);M.pins=L.layerGroup().addTo(M.map);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{pane:"shadowPane"}).addTo(M.map);
+      M.map.on("moveend",M.refresh);M.map.on("click",e=>pick(e.latlng))}
     else M.map.invalidateSize();
     const key=place?place.lat+","+place.lon:"";
-    if(key&&key!==M.at){M.at=key;M.map.setView([place.lat,place.lon],7,{animate:false})}
-    M.refresh();
+    if(key&&key!==M.at){M.at=key;M.map.setView([place.lat,place.lon],place.keep?M.map.getZoom():7,{animate:false})}
+    M.pos=M.i;M.refresh();M.grid();
   };
   $(p+"-layers").innerHTML=Object.entries(LAYERS).map(([k,n])=>`<button data-l="${k}" class="${k==="temps"?"on":""}">${n}</button>`).join("");
-  [...$(p+"-layers").children].forEach(b=>b.onclick=()=>{M.layer=b.dataset.l;[...$(p+"-layers").children].forEach(x=>x.classList.toggle("on",x===b));if(M.map)M.refresh()});
-  $(p+"-t").oninput=e=>{M.stop();M.i=+e.target.value;M.draw()};
-  $(p+"-play").onclick=()=>{if(M.timer)return M.stop();$(p+"-play").textContent="⏸";M.timer=setInterval(()=>{M.i=(M.i+1)%M.steps.length;M.draw()},hourly?600:900)};
+  [...$(p+"-layers").children].forEach(b=>b.onclick=()=>{M.layer=b.dataset.l;[...$(p+"-layers").children].forEach(x=>x.classList.toggle("on",x===b));if(M.map){M.zones();M.refresh();M.grid()}});
+  $(p+"-t").oninput=e=>{M.stop();M.i=M.pos=+e.target.value;M.draw()};
+  $(p+"-play").onclick=()=>{if(M.timer)return M.stop();$(p+"-play").textContent="⏸";
+    /* défilement fluide : quatre images intermédiaires entre deux instants */
+    M.timer=setInterval(()=>{M.pos+=.25;if(M.pos>M.steps.length-1)M.pos=0;M.zones();const i=Math.floor(M.pos);if(i!==M.i){M.i=i;M.marks()}},hourly?200:275)};
   return M;
 }
 const FR=franceMap("fr","france","fr","d",daySteps),HR=franceMap("h","hmap","h","h",hourSteps);
@@ -278,7 +359,7 @@ function tab(k){
 }
 for(const t of ["fr","h","p"])$("b-"+t).onclick=()=>tab(t);
 
-Object.keys(localStorage).filter(k=>/^m\d+:/.test(k)&&!k.startsWith("m4:")).forEach(k=>localStorage.removeItem(k));
+Object.keys(localStorage).filter(k=>/^m\d+:/.test(k)&&!/^m(4|5g):/.test(k)).forEach(k=>localStorage.removeItem(k));
 FR.show();
 const saved=store("lieu");if(saved&&!saved.gps)setPlace(saved);else locate();
 if(location.protocol.startsWith("http")){
