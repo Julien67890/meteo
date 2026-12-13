@@ -9,7 +9,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--weather-bg);color:var(--weather-text);font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #map{position:fixed;inset:0;background:var(--weather-bg)}#map.sat .leaflet-tile-pane{filter:brightness(.85) saturate(.9)}
-header{position:fixed;z-index:1000;left:0;right:0;top:0;padding:calc(12px + env(safe-area-inset-top)) 14px 34px;background:var(--scene,none) left bottom/cover no-repeat,#0B4B91;box-shadow:0 10px 26px #000a}
+header{position:fixed;z-index:1000;left:0;right:0;top:0;padding:calc(12px + env(safe-area-inset-top)) 14px 34px;background-image:var(--scene,none),linear-gradient(#ffffff1a,#0000002e);background-position:left bottom,0 0;background-size:cover,100% 100%;background-repeat:no-repeat;background-color:var(--sky,#1670c4);transition:background-color .8s;box-shadow:0 10px 26px #000a}
 .search{display:flex;gap:10px;position:relative;z-index:2}
 .btn{width:50px;height:50px;flex:none;display:grid;place-items:center;border-radius:17px;background:linear-gradient(145deg,#082747,#0e3d70);border:1px solid var(--weather-border);box-shadow:0 6px 16px #0009;cursor:pointer;padding:0}.btn img{width:28px;height:28px}
 .field{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:0 16px;height:50px;border-radius:25px;background:rgba(5,27,53,.5);border:1px solid rgba(89,164,241,.55);backdrop-filter:blur(12px)}.field img{width:20px;height:20px;flex:none}
@@ -236,13 +236,17 @@ function update(h){
   if(v){const sp=v.hi-v.lo,clear=v.wet<=.2||v.wet>=.8;trust=v.n<2?"un seul modèle":sp<=1.5&&clear?"fiabilité forte":sp<=3.5?"fiabilité moyenne":"fiabilité faible"}
   const dkey=local(t).slice(0,10);if(dkey!==dayOn){dayOn=dkey;for(const b of $("days").children){const on=b.dataset.day===dkey;b.classList.toggle("on",on);if(on)b.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"})}}
   const d=today,dk=d?kind(d.code)[0]:"cloud";
-  const nt=night(t),scene=!d?"day":d.code>=96?"hail":d.code>=95?"storm":["snow"].includes(dk)?"snow":["rain","shower"].includes(dk)?"rain":dk==="fog"?"fog":nt?"night":"day";
-  document.querySelector("header").style.setProperty("--scene",`url(assets/scenes/header-${scene}.svg)`);
+  /* couleur du ciel selon le temps de l'heure choisie (ou de la journée au-delà de 7 jours) et la nuit */
+  const nt=night(t),code=v?.code??d?.code,ck=code==null?"cloud":kind(code)[0],hail=code>=96;
+  const skyc=hail||ck==="storm"?"#74304a":ck==="snow"?"#7a93ad":ck==="fog"?"#6b7c88":["rain","shower"].includes(ck)?"#5c7472":ck==="cloud"?(nt?"#24395a":"#4d6a86"):nt?"#0c3778":"#1670c4";
+  const scene=hail?"hail":ck==="storm"?"storm":ck==="snow"?"snow":["rain","shower"].includes(ck)?"rain":ck==="fog"?"fog":nt?"night":"day";
+  const H=document.querySelector("header");H.style.setProperty("--sky",skyc);H.style.setProperty("--scene",`url(assets/scenes/header-${scene}.svg)`);
+  document.querySelector('meta[name="theme-color"]').content=skyc;
   let dayTxt="",dayTrust="";
   if(d){dayTxt=d.rain>=1?`💧 ${fmt(d.rain,1)} mm`+(d.wet<.8?` · ${Math.round(d.wet*KEYS.length)}/${KEYS.length} modèles`:""):"journée sèche";
     const sp=d.hi-d.lo;dayTrust=d.n<2?"un seul modèle":sp<=1.5?"fiabilité forte":sp<=3.5?"fiabilité moyenne":"fiabilité faible"}
   const title=dayName(t,{weekday:"long",day:"numeric"})+(v?.daily?"":" · "+(Math.abs(h)<=2?local(t).slice(11,16):local(t).slice(11,13)+" h"));
-  $("say").innerHTML=`<div class="big">${v?fmt(v.temp)+"°":"–"}</div><div class="txt"><b>${esc(title)}</b><span>${d?kind(d.code)[1]+` · jour ${fmt(d.temp)}° nuit ${fmt(d.tmin)}°`:""}</span><span>${[rad?sky:dayTxt,dayTrust].filter(Boolean).join(" · ")}</span></div>`+(d?ico(d.code,false,"hero"):"");
+  $("say").innerHTML=`<div class="big">${v?fmt(v.temp)+"°":"–"}</div><div class="txt"><b>${esc(title)}</b><span>${d?kind(d.code)[1]+` · jour ${fmt(d.temp)}° nuit ${fmt(d.tmin)}°`:""}</span><span>${[rad?sky:dayTxt,dayTrust].filter(Boolean).join(" · ")}</span></div>`+(code!=null?ico(code,nt,"hero"):"");
   if(meMark&&v){const e=meMark.getElement()?.querySelector(".card");if(e)e.outerHTML=card(place.name,v,today,night(t),true)}
   const showCities=h>2;
   for(const o of cityMarks){const el=o.m.getElement();if(!el)continue;el.style.opacity=showCities?1:0;if(!showCities)continue;
