@@ -138,7 +138,7 @@ function render(d){
   <div class="card"><h2>Pression</h2>${gauge(at("pressure_msl",i0))}<div class="mu">hPa</div><div style="margin-top:10px"><span class="big">${fmt(at("relative_humidity_2m",i0))} %</span><div class="mu">d'humidité</div></div></div></div>
   <div class="card"><h2>Risque de pluie</h2><div class="bars">${slots.map(o=>`<div><b>${fmt(o.pct)} %</b><div class="tube"><i style="height:${o.pct}%"></i></div><small class="mu">${o.label}</small></div>`).join("")}</div><div class="mu" style="font-size:12px;margin-top:8px">Part des modèles annonçant de la pluie.</div></div>
   <div class="card"><h2>Soleil et lune</h2><div class="row"><span>🌅 ${rise??"–"}</span><span>🌇 ${set??"–"}</span></div><div class="track"><i style="width:${progress*100}%"></i></div><div>${moon()}</div></div>
-  <p class="mu" style="font-size:12px;text-align:center">Version bêta · moyenne de 5 modèles (Open-Meteo) · <a href="./" style="color:#8fdcff">Voir les cartes</a></p>`;
+  <p class="mu" style="font-size:12px;text-align:center">Version bêta · moyenne de 5 modèles (Open-Meteo) · <a href="index.html" style="color:#8fdcff">Voir les cartes</a></p>`;
 }
 const saved=store("lieu");if(saved&&!saved.gps)setPlace(saved);else locate();
 </script></body></html>
