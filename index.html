@@ -6,6 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1d3a">
 <title>Ciel — Météo France</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icone-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
@@ -18,7 +20,7 @@ header{position:relative;z-index:1500;padding:calc(8px + env(safe-area-inset-top
 .search{display:flex;gap:8px}
 input[type=search]{flex:1;min-width:0;font:inherit;color:var(--tx);background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:10px 14px;outline:none}
 input[type=search]:focus{border-color:var(--ac)}input::placeholder{color:var(--mu)}
-#gps{width:46px;font-size:19px}
+#gps,#fs{width:46px;font-size:19px}
 #sugg{position:absolute;left:10px;right:10px;top:100%;background:#13294f;border-radius:14px;overflow:hidden;box-shadow:0 12px 30px #0008}
 #sugg button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 14px}
 .mu{color:var(--mu)}#msg{font-size:12px;color:var(--mu);text-align:center}
@@ -50,7 +52,7 @@ nav button{flex:1;padding:9px;border-color:transparent;background:none;color:var
 </head>
 <body>
 <header>
-<div class="search"><input type="search" id="q" placeholder="Rechercher une ville" autocomplete="off" aria-label="Rechercher une ville"><button id="gps" aria-label="Me localiser">📍</button></div>
+<div class="search"><input type="search" id="q" placeholder="Rechercher une ville" autocomplete="off" aria-label="Rechercher une ville"><button id="gps" aria-label="Me localiser">📍</button><button id="fs" aria-label="Plein écran">⛶</button></div>
 <div id="sugg" hidden></div><div id="msg"></div>
 </header>
 <main>
@@ -65,7 +67,7 @@ nav button{flex:1;padding:9px;border-color:transparent;background:none;color:var
 <div class="bar"><button id="play" aria-label="Lecture">▶</button><input type="range" id="t" min="0" max="0" value="0" aria-label="Avancer dans le temps"></div></div></section>
 </main>
 <nav><button id="b-fr" class="on">🗺️ 15 jours</button><button id="b-h">🕒 Heures</button><button id="b-p">🌧️ Pluie</button></nav>
-<script src="villes.js?v=10"></script>
+<script src="villes.js?v=11"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -82,7 +84,7 @@ const DROPS=c=>`<path stroke="${c}" stroke-width="4" stroke-linecap="round" d="M
 function kind(c){if(c==null)return["cloud","Indisponible"];if(c>=95)return["storm","Orages"];if(c>=85)return["snow","Averses de neige"];if(c>=80)return["shower","Averses"];if(c>=71&&c<=77)return["snow","Neige"];if(c>=61)return["rain","Pluie"];if(c>=51)return["rain","Bruine"];if(c>=45)return["fog","Brouillard"];if(c===3)return["cloud","Couvert"];if(c>=1)return["part","Éclaircies"];return["sun","Ensoleillé"]}
 function icon(c){const k=kind(c)[0];const body={sun:SUN(32,32,13),part:SUN(40,22,10)+CLOUD(6),cloud:CLOUD(-6,"#8fa6cc")+CLOUD(4),rain:CLOUD(-5)+DROPS("#5cc8ff"),shower:SUN(42,19,9)+CLOUD(-3)+DROPS("#5cc8ff"),snow:CLOUD(-5)+`<g fill="#fff"><circle cx="21" cy="52" r="3"/><circle cx="33" cy="57" r="3"/><circle cx="45" cy="52" r="3"/></g>`,storm:CLOUD(-5,"#8fa6cc")+`<path fill="#ffc83d" d="M34 36l-11 16h8l-4 11 15-18h-9l5-9z"/>`,fog:CLOUD(-8)+`<path stroke="#a9bbdb" stroke-width="4" stroke-linecap="round" d="M14 46h36M20 55h28"/>`}[k];return `<svg viewBox="0 0 64 64" role="img" aria-label="${kind(c)[1]}">${body}</svg>`}
 /* lieu */
-const VERSION="10";
+const VERSION="11";
 let place=null, seq=0;
 const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 /* 5 modèles : toutes les valeurs affichées sont leur moyenne */
@@ -115,6 +117,8 @@ function locate(){
   },fail,{timeout:10000,maximumAge:300000});
 }
 $("gps").onclick=locate;
+if(!document.documentElement.requestFullscreen)$("fs").hidden=true;
+$("fs").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:"hide"}).catch(()=>{$("msg").textContent="Plein écran refusé par le navigateur."});
 let typing;
 $("q").oninput=()=>{clearTimeout(typing);const v=$("q").value.trim();if(v.length<2){$("sugg").hidden=true;return}
   typing=setTimeout(async()=>{try{const r=(await getJSON("https://geocoding-api.open-meteo.com/v1/search?count=6&language=fr&name="+encodeURIComponent(v))).results||[];
@@ -152,7 +156,8 @@ const temps=x=>`${fmt(x.t)}°${x.tmin==null?"":` <span style="color:#a9d8ff">${f
 function cell(layer,x,hourly){
   if(!x||x.t==null)return pill("…","#cbd5e1");
   if(layer==="temps")return icon(x.code)+`<span>${temps(x)}</span><span class="r">${fmt(x.rain,1)} mm</span>`+(hourly?`<span class="w">${fmt(x.wind)} km/h</span>`:"");
-  if(layer==="temp")return pill(fmt(x.t)+"°",scale(x.t,[0,8,15,22,29],["#a5b4fc","#7dd3fc","#86efac","#fde047","#fdba74","#f87171"]));
+  if(layer==="temp"){const col=v=>scale(v,[0,8,15,22,29],["#a5b4fc","#7dd3fc","#86efac","#fde047","#fdba74","#f87171"]);
+    return x.tmin==null?pill(fmt(x.t)+"°",col(x.t)):pill("↑ "+fmt(x.t)+"°",col(x.t))+pill("↓ "+fmt(x.tmin)+"°",col(x.tmin))}
   if(layer==="rain")return pill(fmt(x.rain,x.rain<10?1:0),scale(x.rain??0,[.1,2,6,15],["#e2e8f0","#bae6fd","#60a5fa","#818cf8","#e879f9"]));
   return pill(fmt(x[layer]),scale(x[layer]??0,[20,40,60,90],["#bbf7d0","#fde047","#fdba74","#f87171","#e879f9"]));
 }
@@ -160,7 +165,7 @@ function cell(layer,x,hourly){
 function chipValue(layer,x){
   if(!x||x.t==null)return"<b>…</b>";
   if(layer==="temps")return icon(x.code)+`<b>${fmt(x.t)}°</b>`;
-  if(layer==="temp")return`<i>🌡️</i><b>${fmt(x.t)}°</b>`+(x.tmin==null?"":`<span>${fmt(x.tmin)}°</span>`);
+  if(layer==="temp")return x.tmin==null?`<i>🌡️</i><b>${fmt(x.t)}°</b>`:`<i>🌡️</i><b>↑ ${fmt(x.t)}°</b><b>↓ ${fmt(x.tmin)}°</b>`;
   if(layer==="rain")return`<i>💧</i><b>${fmt(x.rain,1)}</b><span>mm</span>`;
   return`<i>${layer==="wind"?"💨":"🌬️"}</i><b>${fmt(x[layer])}</b><span>km/h</span>`;
 }
@@ -207,7 +212,8 @@ function franceMap(tab,mid,p,type,makeSteps){
   /* la bulle du lieu réserve sa place, puis grandes villes, préfectures, sous-préfectures */
   function visible(){
     const size=M.map.getSize(),names=M.map.getZoom()>=7.5,full=M.layer==="temps";
-    const w=full?(names?64:48):(names?58:32),h=full?(hourly?66:54)+(names?12:0):(names?34:21),taken=[],kept=[];
+    let w=full?(names?64:48):(names?58:32),h=full?(hourly?66:54)+(names?12:0):(names?34:21),taken=[],kept=[];
+    if(M.layer==="temp"&&!hourly){w=46;h=names?54:42}
     if(me()){const q=M.map.latLngToContainerPoint([place.lat,place.lon]);taken.push({x:q.x,y:q.y-h/2,w:w+10,h:h+24})}
     for(const c of VILLES){
       if(me()&&Math.abs(c[1]-place.lat)<.03&&Math.abs(c[2]-place.lon)<.04)continue;
