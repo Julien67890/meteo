@@ -39,7 +39,10 @@ section{position:absolute;inset:0;display:flex;flex-direction:column}section[hid
 .info button{flex:0 0 58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:5px 0;line-height:1.2;white-space:nowrap}
 .info button.on{background:var(--ac);color:#06203d}.info small{font-size:10.5px}.info small::first-letter{text-transform:uppercase}.info b{font-size:14px}.info span{font-size:10px;opacity:.8}.info i{font-style:normal}.info svg{width:28px;height:28px}
 .info button.on svg{background:#1f4f8f;border-radius:50%}
-.map .leaflet-tile-pane{filter:brightness(.65) saturate(.8)}#rmap .leaflet-tile-pane{filter:none}
+.map.bg-sat .leaflet-tile-pane{filter:brightness(.65) saturate(.8)}#rmap.bg-sat .leaflet-tile-pane{filter:none}
+.bg-light .pin{color:#0b1d3a;text-shadow:0 1px 2px #fff,0 0 4px #fff,0 0 7px #fff}.bg-light .pin .r{color:#0b63a8}.bg-light .pin .w{color:#33415c}.bg-light .pin span[style]{color:#1d5fa8!important}
+.bg-light .pin svg{background:#2b5a96;border-radius:50%;padding:2px}
+.leaflet-control-layers-expanded{color:#0b1d3a;font-size:14px;line-height:2}
 .leaflet-control-attribution{font-size:9px!important}
 nav{display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0a1830;border-top:1px solid var(--line)}
 nav button{flex:1;padding:9px;border-color:transparent;background:none;color:var(--mu)}nav button.on{background:var(--glass);color:var(--tx);font-weight:700}
@@ -62,7 +65,7 @@ nav button{flex:1;padding:9px;border-color:transparent;background:none;color:var
 <div class="bar"><button id="play" aria-label="Lecture">▶</button><input type="range" id="t" min="0" max="0" value="0" aria-label="Avancer dans le temps"></div></div></section>
 </main>
 <nav><button id="b-fr" class="on">🗺️ 15 jours</button><button id="b-h">🕒 Heures</button><button id="b-p">🌧️ Pluie</button></nav>
-<script src="villes.js?v=9"></script>
+<script src="villes.js?v=10"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -79,7 +82,7 @@ const DROPS=c=>`<path stroke="${c}" stroke-width="4" stroke-linecap="round" d="M
 function kind(c){if(c==null)return["cloud","Indisponible"];if(c>=95)return["storm","Orages"];if(c>=85)return["snow","Averses de neige"];if(c>=80)return["shower","Averses"];if(c>=71&&c<=77)return["snow","Neige"];if(c>=61)return["rain","Pluie"];if(c>=51)return["rain","Bruine"];if(c>=45)return["fog","Brouillard"];if(c===3)return["cloud","Couvert"];if(c>=1)return["part","Éclaircies"];return["sun","Ensoleillé"]}
 function icon(c){const k=kind(c)[0];const body={sun:SUN(32,32,13),part:SUN(40,22,10)+CLOUD(6),cloud:CLOUD(-6,"#8fa6cc")+CLOUD(4),rain:CLOUD(-5)+DROPS("#5cc8ff"),shower:SUN(42,19,9)+CLOUD(-3)+DROPS("#5cc8ff"),snow:CLOUD(-5)+`<g fill="#fff"><circle cx="21" cy="52" r="3"/><circle cx="33" cy="57" r="3"/><circle cx="45" cy="52" r="3"/></g>`,storm:CLOUD(-5,"#8fa6cc")+`<path fill="#ffc83d" d="M34 36l-11 16h8l-4 11 15-18h-9l5-9z"/>`,fog:CLOUD(-8)+`<path stroke="#a9bbdb" stroke-width="4" stroke-linecap="round" d="M14 46h36M20 55h28"/>`}[k];return `<svg viewBox="0 0 64 64" role="img" aria-label="${kind(c)[1]}">${body}</svg>`}
 /* lieu */
-const VERSION="9";
+const VERSION="10";
 let place=null, seq=0;
 const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 /* 5 modèles : toutes les valeurs affichées sont leur moyenne */
@@ -120,6 +123,26 @@ $("q").oninput=()=>{clearTimeout(typing);const v=$("q").value.trim();if(v.length
     [...$("sugg").querySelectorAll("[data-i]")].forEach(b=>b.onclick=()=>{const p=r[b.dataset.i];setPlace({name:p.name,lat:p.latitude,lon:p.longitude})});
   }catch(e){$("msg").textContent="Recherche indisponible."}},300)};
 $("q").onkeydown=e=>{if(e.key==="Enter")$("sugg").querySelector("[data-i]")?.click()};
+
+/* fonds de carte au choix (Esri, sans clé) ; le choix vaut pour les trois cartes */
+const ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/";
+const BASES={Satellite:["sat","World_Imagery","Reference/World_Boundaries_and_Places"],Plan:["light","World_Street_Map"],Relief:["light","World_Topo_Map"],
+  Sombre:["dark","Canvas/World_Dark_Gray_Base","Canvas/World_Dark_Gray_Reference"],Clair:["light","Canvas/World_Light_Gray_Base","Canvas/World_Light_Gray_Reference"]};
+const maps=[];
+function addBases(map,credit,satLabels){
+  const layers={};
+  for(const [name,[,base,ref]] of Object.entries(BASES)){
+    const tile=(path,o)=>L.tileLayer(ESRI+path+"/MapServer/tile/{z}/{y}/{x}",o),parts=[tile(base,{attribution:"Esri · "+credit,maxNativeZoom:16})];
+    if(ref&&(name!=="Satellite"||satLabels))parts.push(tile(ref,{pane:"shadowPane",maxNativeZoom:16}));
+    layers[name]=L.layerGroup(parts);
+  }
+  const apply=name=>{for(const k in BASES)map.getContainer().classList.remove("bg-"+BASES[k][0]);map.getContainer().classList.add("bg-"+BASES[name][0])};
+  const use=name=>{if(map.base===name)return;if(map.base)layers[map.base].remove();layers[name].addTo(map);map.base=name;apply(name)};
+  const saved=store("fond");use(BASES[saved]?saved:"Satellite");
+  L.control.layers(layers,null,{position:"topright"}).addTo(map);
+  map.on("baselayerchange",e=>{map.base=e.name;apply(e.name);store("fond",e.name);maps.forEach(m=>m.use(e.name))});
+  maps.push({use});
+}
 
 /* cartes : villes sans chevauchement, et une bulle détaillée sur le lieu choisi */
 const LAYERS={temps:"Temps",temp:"Temp.",rain:"Pluie mm",wind:"Vent km/h",gust:"Raf. km/h"};
@@ -215,7 +238,7 @@ function franceMap(tab,mid,p,type,makeSteps){
   M.show=()=>{
     M.steps=makeSteps();M.i=Math.min(M.i,M.steps.length-1);$(p+"-t").max=M.steps.length-1;
     if(!M.map){M.map=L.map(mid,{zoomSnap:.25,maxZoom:11,minZoom:4}).setView([46.6,2.4],5);
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{attribution:"Esri, Maxar · Open-Meteo · v"+VERSION}).addTo(M.map);M.pins=L.layerGroup().addTo(M.map);M.map.on("moveend",M.refresh)}
+      addBases(M.map,"Open-Meteo · v"+VERSION,false);M.pins=L.layerGroup().addTo(M.map);M.map.on("moveend",M.refresh)}
     else M.map.invalidateSize();
     const key=place?place.lat+","+place.lon:"";
     if(key&&key!==M.at){M.at=key;M.map.setView([place.lat,place.lon],7,{animate:false})}
@@ -236,9 +259,7 @@ const img=src=>new Promise((ok,ko)=>{const i=new Image();i.crossOrigin="anonymou
 function rview(){
   if($("tab-p").hidden||!place)return;
   if(!rm){rm=L.map("rmap",{maxZoom:11,minZoom:5});
-    const esri="https://server.arcgisonline.com/ArcGIS/rest/services/";
-    L.tileLayer(esri+"World_Imagery/MapServer/tile/{z}/{y}/{x}",{attribution:'Esri, Maxar · <a href="https://www.rainviewer.com">RainViewer</a>'}).addTo(rm);
-    L.tileLayer(esri+"Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{pane:"shadowPane"}).addTo(rm);
+    addBases(rm,'<a href="https://www.rainviewer.com">RainViewer</a>',true);
     dot=L.circleMarker([0,0],{radius:7,color:"#fff",weight:3,fillColor:"#1e90ff",fillOpacity:1}).addTo(rm)}
   rm.invalidateSize();rm.setView([place.lat,place.lon],8);dot.setLatLng([place.lat,place.lon]);
   if(radar)draw(+$("t").value);
